@@ -179,3 +179,18 @@ it.each(['desktop', 'phone'])('%s requires review when a different editor saved 
   await click('Save note')
   expect(stored.body).toBe('Verse draft')
 })
+
+it('retries a failed phone annotation read in the editor before enabling changes', async () => {
+  const listNotes = vi.fn().mockRejectedValueOnce(new Error('Storage busy')).mockResolvedValue([note])
+  Object.assign(window.api, { listNotes })
+  await act(async () => root.render(createElement(VerseActions, {
+    item: { ...note, translation: 'KJV', text: 'Printed text', notes: [] }, context: vi.fn(), showOriginals: vi.fn(), showRefs: vi.fn()
+  })))
+  expect(host.querySelector('[role=alert]')?.textContent).toContain('Storage busy')
+  expect(host.querySelector('textarea')?.disabled).toBe(true)
+  await click('Try again')
+  expect(host.querySelector('[role=alert]')).toBeNull()
+  expect(host.querySelector('textarea')?.disabled).toBe(false)
+  expect(host.querySelector('textarea')?.value).toBe(note.body)
+  expect(listNotes).toHaveBeenCalledTimes(2)
+})

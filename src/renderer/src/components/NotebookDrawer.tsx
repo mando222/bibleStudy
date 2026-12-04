@@ -1,3 +1,4 @@
+import StudyDrawer from './StudyDrawer'
 import { useAppStore } from '@/store/useAppStore'
 import { NotebookIcon } from './icons'
 import NotebookPanel from './NotebookPanel'
@@ -13,14 +14,7 @@ export default function NotebookDrawer(): JSX.Element {
   }
 
   return (
-    <div
-      aria-label="Notebook"
-      aria-hidden={!open}
-      {...(!open ? { inert: '' } : {})}
-      className={`fixed inset-y-0 right-0 z-40 w-[440px] max-w-[92vw] bg-panel border-l border-line shadow-2xl flex flex-col transition-transform duration-200 ${
-        open ? 'translate-x-0' : 'translate-x-full'
-      }`}
-    >
+    <StudyDrawer name="Notebook" open={open} onClose={() => setOpen(false)}>
       <div className="h-12 shrink-0 border-b border-line flex items-center gap-2 px-3">
         <NotebookIcon className="w-4 h-4 text-accent" />
         <span className="font-semibold text-sm text-ink">Notebook</span>
@@ -42,6 +36,6 @@ export default function NotebookDrawer(): JSX.Element {
       </div>
 
       <NotebookPanel visible={open} />
-    </div>
+    </StudyDrawer>
   )
 }

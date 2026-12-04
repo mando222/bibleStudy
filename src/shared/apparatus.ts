@@ -27,6 +27,7 @@ export interface StudyRef { book: string; chapter: number; verse: number }
 export interface SweteReading { ref: StudyRef; text: string | null; issue?: string }
 export type OriginalVerseReadings =
   | { kind: 'unmapped' }
+  | { kind: 'unavailable' }
   | { kind: 'greek'; ref: StudyRef; readings: GreekReadings }
   | { kind: 'ot'; ref: StudyRef; nativeLxxOnly?: true;
       mt: { words: { surface: string; sourceType: string | null }[]; nativeRefs: string[]; pairs: MasoreticPair[] };

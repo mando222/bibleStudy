@@ -57,6 +57,13 @@ describe.skipIf(!db)('offline edition witnesses', () => {
     expect(pair.mt.pairs).toEqual([expect.objectContaining({ qere: 'לוּדִ֧ים', ketiv: 'לוּדִיִּים', qereStrongs: 'H3866' })])
     expect(pair.mt.words.some(w => w.sourceType?.startsWith('Q'))).toBe(true)
     expect(readOriginalVerse(db!, { book: 'Ps', chapter: 23, verse: 1, translation: 'imp_test' }).kind).toBe('unmapped')
+    for (const ref of [
+      { translation: 'TNT', book: 'Gen', chapter: 1, verse: 1 },
+      { translation: 'BSB', book: 'Matt', chapter: 17, verse: 21 },
+      { translation: 'NA', book: 'Acts', chapter: 8, verse: 37 },
+      { translation: 'LXX', book: 'Ps', chapter: 151, verse: 99 }
+    ]) expect(readOriginalVerse(db!, ref)).toEqual({ kind: 'unavailable' })
+    expect(readOriginalVerse(db!, { translation: 'TR', book: 'Acts', chapter: 8, verse: 37 }).kind).toBe('greek')
   })
 
   it('shows an unmapped native Greek verse and withholds numerals, editorial debris and truncated Swete readings', () => {
@@ -85,6 +92,7 @@ it('reads legacy tokens without inventing witness types, native numbers, or read
     old.exec(`CREATE TABLE original_tokens(edition,book_id,chapter,verse,position,original,strongs,translit,gloss);
       CREATE TABLE editions(id); CREATE TABLE translations(id); CREATE TABLE verses(translation_id,book_id,chapter,verse,text);
       INSERT INTO translations VALUES('KJV');
+      INSERT INTO verses VALUES('KJV','John',1,1,'In the beginning'),('KJV','Gen',1,1,'In the beginning');
       INSERT INTO original_tokens VALUES('TR','John',1,1,0,'Ἐν','G1722','En','in');
       INSERT INTO original_tokens VALUES('MT','Gen',1,1,0,'בְּרֵאשִׁית',NULL,NULL,NULL);`)
     const greek = readOriginalVerse(old, { book: 'John', chapter: 1, verse: 1, translation: 'KJV' })

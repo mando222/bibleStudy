@@ -16,7 +16,7 @@ export default function ActivityRail(): JSX.Element {
   const setActivity = useAppStore((s) => s.setActivity)
 
   return (
-    <div className="w-14 shrink-0 border-r border-line bg-panel flex flex-col items-center py-2 gap-1">
+    <nav aria-label="Study workspaces" className="w-14 shrink-0 border-r border-line bg-panel flex flex-col items-center py-2 gap-1">
       {TABS.map(({ id, label, title, Icon }) => {
         const active = activity === id
         return (
@@ -24,6 +24,7 @@ export default function ActivityRail(): JSX.Element {
             key={id}
             onClick={() => setActivity(id)}
             title={title}
+            aria-current={active ? 'page' : undefined}
             className={`w-12 h-12 rounded-lg flex flex-col items-center justify-center gap-0.5 text-[9px] font-medium transition-colors ${
               active ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-elevated hover:text-ink'
             }`}
@@ -33,6 +34,6 @@ export default function ActivityRail(): JSX.Element {
           </button>
         )
       })}
-    </div>
+    </nav>
   )
 }

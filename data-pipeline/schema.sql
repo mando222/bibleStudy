@@ -326,7 +326,9 @@ CREATE TABLE cross_references (
   to_book       TEXT NOT NULL,
   to_chapter    INTEGER NOT NULL,
   to_verse_start INTEGER NOT NULL,
-  to_verse_end  INTEGER,            -- null unless the target is a range
+  to_verse_end  INTEGER,            -- null for a single verse
+  to_chapter_end INTEGER,           -- null when the endpoint is in the starting chapter
+  to_book_end   TEXT,               -- null when the endpoint is in the starting book
   votes         INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX idx_xref_from ON cross_references (from_book, from_chapter, from_verse);
@@ -406,6 +408,7 @@ CREATE TABLE edition_occurrences (
     CHECK(evidence IN ('aligned','corroborated')), citation TEXT NOT NULL,
   standalone INTEGER NOT NULL CHECK(standalone IN (0,1)), unique_form INTEGER NOT NULL CHECK(unique_form IN (0,1)),
   preserve_preset INTEGER NOT NULL DEFAULT 0 CHECK(preserve_preset IN (0,1)),
+  closing_punctuation TEXT, -- publisher punctuation recorded separately from the aligned English
   PRIMARY KEY (translation_id,book_id,chapter,verse,end_position)
 ) WITHOUT ROWID;
 CREATE INDEX idx_edition_occurrence_source ON edition_occurrences

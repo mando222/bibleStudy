@@ -29,7 +29,12 @@ export default function TopBar(): JSX.Element {
   const toggleSourceWords = useAppStore((s) => s.toggleSourceWords)
   const setSourceWordSettingsOpen = useAppStore((s) => s.setSourceWordSettingsOpen)
   const interlinear = useAppStore((s) => s.interlinear)
-  const toggleInterlinear = useAppStore((s) => s.toggleInterlinear)
+  const inReader = useAppStore(s => s.activity === 'bible')
+  const openInterlinear = () => {
+    const state = useAppStore.getState()
+    if (state.activity === 'bible' || !state.interlinear) state.toggleInterlinear()
+    if (state.activity !== 'bible') state.setActivity('bible')
+  }
   const setAboutOpen = useAppStore((s) => s.setAboutOpen)
   const setSettingsOpen = useAppStore(s => s.setSettingsOpen)
   const setAssistantOpen = useAppStore((s) => s.setAssistantOpen)
@@ -68,6 +73,7 @@ export default function TopBar(): JSX.Element {
 
       <button
         onClick={toggleStrongs}
+        aria-pressed={strongsVisible}
         className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm border transition-colors whitespace-nowrap ${
           strongsVisible
             ? 'bg-accent-soft border-accent text-accent'
@@ -106,9 +112,10 @@ export default function TopBar(): JSX.Element {
       </div>
 
       <button
-        onClick={toggleInterlinear}
+        onClick={openInterlinear}
+        aria-pressed={inReader && interlinear}
         className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-sm border transition-colors whitespace-nowrap ${
-          interlinear
+          inReader && interlinear
             ? 'bg-accent-soft border-accent text-accent'
             : 'border-line hover:bg-elevated text-muted'
         }`}

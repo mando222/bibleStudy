@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import { readingFeatures, type ReadingFeature } from '@shared/readingDisplay'
+import { useEffect, useId, useRef, useState } from 'react'
+import { readingFeatures, speakerNotesHelp, type ReadingFeature } from '@shared/readingDisplay'
 import { getStudyStructures, type StudyRange } from '@shared/passageStudy'
 import { useAppStore } from '@/store/useAppStore'
+import PreferenceToggle from './PreferenceToggle'
 
 const features = Object.keys(readingFeatures) as ReadingFeature[]
 const action = 'rounded px-1.5 py-1 text-xs text-muted hover:text-accent hover:bg-elevated focus-visible:outline-accent'
@@ -18,6 +19,7 @@ export function ReadingDisplay({ editionIds, interlinear = false }: { editionIds
   const edition = editionIds.includes(which) ? which : ''
   const holder = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
+  const helpId = useId()
   useEffect(() => {
     if (!open) return
     const outside = (e: PointerEvent) => { if (!holder.current?.contains(e.target as Node)) setOpen(false) }
@@ -34,11 +36,14 @@ export function ReadingDisplay({ editionIds, interlinear = false }: { editionIds
             <option value="">All translations</option>{editionIds.map(id => <option key={id} value={id}>{id}</option>)}
           </select>
         </label>
-        {(interlinear ? interlinearFeatures : features).map(f => <label className="flex items-center justify-between gap-2 py-1" key={f}>{readingFeatures[f]}
-          {edition ? <select className="bg-elevated border border-line rounded px-1" value={overrides[edition]?.[f] == null ? 'default' : overrides[edition][f] ? 'on' : 'off'} onChange={e => setOverride(edition, f, e.target.value === 'default' ? null : e.target.value === 'on')}>
+        {(interlinear ? interlinearFeatures : features).map(f => <div key={f}>
+        <label className="flex items-center justify-between gap-2 py-1"><span>{readingFeatures[f]}</span>
+          {edition ? <select aria-label={readingFeatures[f]} aria-describedby={f === 'speakers' ? helpId : undefined} className="bg-elevated border border-line rounded px-1" value={overrides[edition]?.[f] == null ? 'default' : overrides[edition][f] ? 'on' : 'off'} onChange={e => setOverride(edition, f, e.target.value === 'default' ? null : e.target.value === 'on')}>
             <option value="default">Use default ({defaults[f] ? 'on' : 'off'})</option><option value="on">On</option><option value="off">Off</option>
-          </select> : <input type="checkbox" className="accent-accent" checked={defaults[f]} onChange={e => setDefault(f, e.target.checked)} />}
-        </label>)}
+          </select> : <PreferenceToggle aria-label={readingFeatures[f]} aria-describedby={f === 'speakers' ? helpId : undefined} className="accent-accent shrink-0" checked={defaults[f]} onChange={e => setDefault(f, e.target.checked)} />}
+        </label>
+        {f === 'speakers' && <p id={helpId} className="text-muted mb-2 leading-relaxed">{speakerNotesHelp}</p>}
+        </div>)}
       </div>}
     </div>
 }

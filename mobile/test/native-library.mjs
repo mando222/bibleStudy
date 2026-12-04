@@ -183,6 +183,10 @@ test('phone study tools read the full desktop corpus through the worker', { time
   const psalm = await call('getOriginalVerseReadings', { translation: 'BSB', book: 'Ps', chapter: 51, verse: 1 })
   assert.equal(psalm.lxx.ref.chapter, 50)
   assert.equal(psalm.lxx.ref.verse, 3)
+  assert.deepEqual(await call('getOriginalVerseReadings', { translation: 'BSB', book: 'Matt', chapter: 17, verse: 21 }), { kind: 'unavailable' })
+  const related = await call('getCrossReferences', 'Gen', 14, 18)
+  assert.deepEqual(related.find(r => r.ref === 'Heb.6.20').end, { book: 'Heb', chapter: 7, verse: 3, available: true })
+  assert.equal((await call('getCrossReferences', 'Acts', 24, 25)).length, 97)
   assert.ok((await call('getChapterApparatus', 'Matt', 4)).some(v => v.verse === 10 && v.kind === 'greek'))
 
   const places = await call('getPlaces')

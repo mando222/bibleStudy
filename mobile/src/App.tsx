@@ -140,6 +140,7 @@ function snapshot(s: ReaderState, pos: Position | null) {
     chapter: exact?.chapter ?? s.chapter,
     verse: exact?.verse ?? s.activeVerse ?? 1,
     referenceEdition: exact?.translation ?? (s.referenceEdition || s.primary),
+    navigationRange: s.navigationRange,
     primary: s.primary,
     parallels: s.parallels,
     interlinear: s.interlinear,
@@ -306,7 +307,10 @@ export default function App() {
           const sheetsToRestore = originSheets.filter(x => !['passage', 'saved'].includes(x))
           if (originPage !== 'bible' || sheetsToRestore.length || last.book !== s.book ||
               last.chapter !== s.chapter || last.verse !== s.scrollToVerse ||
-              last.referenceEdition !== (s.referenceEdition || s.primary)) {
+              last.referenceEdition !== (s.referenceEdition || s.primary) ||
+              last.navigationRange?.firstVerse !== s.navigationRange?.firstVerse ||
+              last.navigationRange?.lastChapter !== s.navigationRange?.lastChapter ||
+              last.navigationRange?.lastVerse !== s.navigationRange?.lastVerse) {
             const origin: PassageReturn = {
               reader: last, page: originPage, sheets: sheetsToRestore, inspector: previous.studyInspector,
               ...currentItems.current,
@@ -435,6 +439,8 @@ export default function App() {
       popSheet()
       return
     }
+    const speakerNote = document.querySelector<HTMLButtonElement>('[data-dismiss-speaker-note]')
+    if (speakerNote) { speakerNote.click(); return }
     if (window.getSelection()?.isCollapsed === false) {
       window.getSelection()?.removeAllRanges()
       return
@@ -465,7 +471,6 @@ export default function App() {
           ...reader,
           activeVerse: previousVerse,
           scrollToVerse: previousVerse,
-          navigationRange: null,
           activity: ['search', 'library', 'notebook'].includes(previous.page) ? 'bible' : previous.page as Activity,
           ...previous.word, studyInspector: previous.inspector
         })

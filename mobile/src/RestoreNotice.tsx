@@ -24,7 +24,7 @@ export default function RestoreNotice(): JSX.Element | null {
   return <ModalDialog label="Study backup restored" close={dismiss} className="w-[min(26rem,90vw)]">
     <div className="phone-form p-4">
       <h2 className="font-semibold">Study backup restored</h2>
-      <p>Your restored profile is open. A recovery copy of your previous study data is available in Files &amp; settings.</p>
+      <p>Your restored profile is open. You can save a recovery copy of your previous study data from Settings → Backups &amp; files.</p>
       <button disabled={busy} onClick={() => void save()} className="phone-button">Save pre-restore backup…</button>
       {message && <p role="status">{message}</p>}
       <button disabled={busy} data-dismiss-restore onClick={dismiss} className="phone-button">Continue reading</button>

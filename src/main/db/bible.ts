@@ -271,6 +271,7 @@ function taggedTokens(ref: ChapterRef, verseNumber?: number): Map<number, VerseT
         ...(hasEditionPacks ? {
           translation: ref.translation, sourceRevision: String(span.source_revision ?? ''),
           citation: String(span.citation ?? ''), uniqueForm: span.unique_form === 1, preservePreset: span.preserve_preset === 1,
+          ...(typeof span.closing_punctuation === 'string' ? { closingPunctuation: span.closing_punctuation } : {}),
           sourceRef: { book: String(span.source_book ?? ''), chapter: Number(span.source_chapter), verse: Number(span.source_verse),
             ...(span.source_position == null ? {} : { position: Number(span.source_position) }) }
         } : {}),
@@ -432,16 +433,24 @@ export function getMapRegions(): string {
 /** Treasury of Scripture Knowledge cross-references for a verse, most-voted first. */
 export function getCrossReferences(book: string, chapter: number, verse: number): CrossRef[] {
   if (!hasTable('cross_references')) return []
-  const rows = required()
-    .prepare(
-      `SELECT to_book, to_chapter, to_verse_start, to_verse_end, votes FROM cross_references
-       WHERE from_book = ? AND from_chapter = ? AND from_verse = ? ORDER BY votes DESC LIMIT 60`
-    )
-    .all(book, chapter, verse) as Record<string, unknown>[]
-  return rows.map((r) => ({
+  const db = required()
+  const extended = db.prepare("SELECT 1 FROM pragma_table_info('cross_references') WHERE name='to_book_end'").get()
+  const endBook = extended ? 'COALESCE(to_book_end, to_book)' : 'to_book'
+  const endChapter = extended ? 'COALESCE(to_chapter_end, to_chapter)' : 'to_chapter'
+  const rows = db.prepare(`
+    SELECT to_book, to_chapter, to_verse_start, to_verse_end, ${endBook} AS end_book, ${endChapter} AS end_chapter, votes,
+      to_verse_end IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM verses WHERE translation_id='KJV' AND book_id=${endBook} AND chapter=${endChapter} AND verse=to_verse_end
+      ) AS end_unavailable
+    FROM cross_references WHERE from_book=? AND from_chapter=? AND from_verse=? ORDER BY votes DESC
+  `).all(book, chapter, verse)
+  return rows.map(r => ({
     ref: `${r.to_book}.${r.to_chapter}.${r.to_verse_start}`,
-    toVerseEnd: (r.to_verse_end as number) ?? null,
-    votes: r.votes as number
+    toVerseEnd: r.to_verse_end == null ? null : Number(r.to_verse_end),
+    end: r.to_verse_end == null ? null : {
+      book: String(r.end_book), chapter: Number(r.end_chapter), verse: Number(r.to_verse_end), available: !r.end_unavailable
+    },
+    votes: Number(r.votes)
   }))
 }
 

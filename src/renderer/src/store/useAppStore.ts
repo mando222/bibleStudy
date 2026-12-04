@@ -292,9 +292,9 @@ export const useAppStore = create<AppState>()(
       setFrequencyGreekEdition: (frequencyGreekEdition) => set({ frequencyGreekEdition }),
 
       assistantOpen: false,
-      setAssistantOpen: (assistantOpen) => set({ assistantOpen }),
+      setAssistantOpen: (assistantOpen) => set(assistantOpen ? { assistantOpen, notebookOpen: false } : { assistantOpen }),
       pendingContext: null,
-      askAssistantAbout: (pendingContext) => set({ pendingContext, assistantOpen: true }),
+      askAssistantAbout: (pendingContext) => set({ pendingContext, assistantOpen: true, notebookOpen: false }),
       clearPendingContext: () => set({ pendingContext: null }),
       chatMessages: [],
       setChatMessages: (chatMessages) => set({ chatMessages }),
@@ -314,7 +314,7 @@ export const useAppStore = create<AppState>()(
       setMapShowRegions: (mapShowRegions) => set({ mapShowRegions }),
 
       notebookOpen: false,
-      setNotebookOpen: (notebookOpen) => set({ notebookOpen }),
+      setNotebookOpen: (notebookOpen) => set(notebookOpen ? { notebookOpen, assistantOpen: false } : { notebookOpen }),
       activeNotebookFile: null,
       setActiveNotebookFile: (activeNotebookFile) => set({ activeNotebookFile }),
 
@@ -415,7 +415,7 @@ export const useAppStore = create<AppState>()(
         set({
           readerVisit: s.readerVisit + 1, book, chapter, referenceEdition: sourceEdition, activeVerse: verse, scrollToVerse: verse, activity: 'bible', studyInspector: null,
           navigationRange: end && (end.chapter > chapter || (end.chapter === chapter && end.verse > verse))
-            ? { book, chapter, firstVerse: verse, lastChapter: end.chapter, lastVerse: end.verse, edition: sourceEdition, interlinear: s.interlinear }
+            ? { book, chapter, firstVerse: verse, lastChapter: end.chapter, lastVerse: end.verse, edition: sourceEdition, interlinear: s.interlinear && sourceEdition === edition }
             : null,
           ...(showSource ? { primary: sourceEdition, parallels: chooseColumn(s.parallels, 0, sourceEdition), interlinear: false } : {})
         })

@@ -1,4 +1,5 @@
 import ModalDialog from './ModalDialog'
+import PreferenceToggle from './PreferenceToggle'
 import { SOURCE_WORD_TERMS, termEnabled } from '@shared/sourceWords'
 import { useStrongs } from '@/hooks/useStrongs'
 import { useAppStore } from '@/store/useAppStore'
@@ -21,7 +22,7 @@ export default function SourceWordSettings(): JSX.Element | null {
           <button aria-label="Close word settings" onClick={() => setOpen(false)} className="text-muted px-2">✕</button>
         </div>
         <label className="mt-4 flex items-center gap-3 text-sm font-semibold">
-          <input type="checkbox" className="accent-accent" checked={restoring} onChange={toggle} />
+          <PreferenceToggle className="accent-accent" checked={restoring} onChange={toggle} />
           Show verified source words in the reader
         </label>
         <p className="mt-2 mb-4 text-sm text-muted">

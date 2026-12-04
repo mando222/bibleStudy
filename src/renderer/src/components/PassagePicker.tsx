@@ -6,6 +6,7 @@ import { useStudyQuery } from '@/hooks/useStudyQuery'
 import { openPassage, readerPassage } from '@/lib/openPassage'
 import { readerChapter } from '@/lib/passage'
 import { readingEdition, useAppStore } from '@/store/useAppStore'
+import PreferenceToggle from './PreferenceToggle'
 import './PassagePicker.css'
 
 type Step = 'books' | 'chapters' | 'verses'
@@ -244,7 +245,7 @@ export default function PassagePicker({ onClose, focusSearchOnOpen = false, open
     <div className="passage-picker-section">
       <h3 ref={heading} tabIndex={-1}>{title}</h3>
       {!search && browsing === 'books' && !!books.size && <label className="passage-picker-order">
-        <input type="checkbox" checked={chronological} onChange={toggleOrder} /> Chronological order
+        <PreferenceToggle checked={chronological} onChange={toggleOrder} /> Chronological order
       </label>}
     </div>
     {!search && start && <p className="passage-picker-start" role="status">From {name} {start.chapter}:{start.verse}</p>}

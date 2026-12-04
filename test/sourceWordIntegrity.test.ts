@@ -29,6 +29,7 @@ interface PublisherRow {
   english: string
   /** Opening punctuation the publisher keeps in its own column; the Bible prints it on the word. */
   prefix: string
+  punctuation: string
   wordOffset: number
 }
 
@@ -72,6 +73,7 @@ async function readPublisher(): Promise<Map<string, PublishedVerse>> {
       if (current.rows.has(key)) throw new Error('Duplicate publisher occurrence ' + key)
       current.rows.set(key, {
         strongs, english, prefix: openingPunctuation(c[17]), form: c[5].trim(), alternate: c[6].trim(),
+        punctuation: [c[19], c[20], c[22]].map(s => s.trim()).join('').replaceAll('</span>', ''),
         translit: c[7].trim(), morph: c[9].trim(), wordOffset: current.words.length
       })
     }
@@ -122,6 +124,10 @@ function auditExactForms(ref: ChapterRef, verse: Verse, published: PublishedVers
       if (!row || row.strongs !== source.strongs || form !== source.text || row.form !== row.alternate ||
           row.translit !== source.translit || row.morph !== source.morph) {
         throw new Error('Source form differs from the publisher row: ' + source.language + ' ' + source.rowId)
+      }
+      if (/^['’]/u.test(span.token!.trailer) && (row.punctuation !== span.token!.trailer.trimEnd() ||
+          source.closingPunctuation !== row.punctuation || row.prefix + row.english !== span.original)) {
+        throw new Error('Unconfirmed closing quote at publisher row ' + source.rowId)
       }
       const english = englishWords(span.original).join(' ').toLowerCase()
       if (english !== englishWords(row.english).join(' ').toLowerCase() ||
@@ -269,7 +275,7 @@ describe.skipIf(!existsSync('resources/bible.sqlite'))('source word restoration 
     const publisher = await readPublisher()
     const restoredIds = new Set<string>()
     expect(new Set(identifiers).size).toBe(52)
-    for (const [translation, size, yhwh, other] of [['BSB', 31086, 5678, 4357], ['KJV', 31102, 1916, 1]] as const) {
+    for (const [translation, size, yhwh, other] of [['BSB', 31086, 5721, 4404], ['KJV', 31102, 1916, 1]] as const) {
       let count = 0
       const coverage: Coverage = { ids: restoredIds, yhwh: 0, other: 0 }
       const exactCounts = new Map<string, number>()
@@ -280,9 +286,10 @@ describe.skipIf(!existsSync('resources/bible.sqlite'))('source word restoration 
             const address = (book.id === 'Ps' ? 'Psalm' : book.name) + ' ' + chapter + ':' + verse.verse
             const published = publisher?.get(address)
             if (publisher && !published) throw new Error('Missing publisher verse at ' + address)
-            // Preset parity is specific to the original set of Berean-sourced links.
-            const migrated = { ...verse, tokens: verse.tokens?.map(t=>t.sourceWord && t.sourceWord.edition !== 'BSB' ? {...t,sourceWord:undefined} : t) }
-            verifyVerse(ref, migrated, address, published, coverage)
+            // This check compares the reader directly to the Berean publisher's own rows.
+            const berean = { ...verse, tokens: verse.tokens?.map(t =>
+              t.sourceWord && t.sourceWord.edition !== 'BSB' ? { ...t, sourceWord: undefined } : t) }
+            verifyVerse(ref, berean, address, published, coverage)
             auditExactForms(ref, verse, published, exactCounts)
             count++
           }
@@ -301,6 +308,8 @@ describe.skipIf(!existsSync('resources/bible.sqlite'))('source word restoration 
   }, 180000)
 
   it.each([
+    ['Gen', 4, 25, 'H430', '2480', '“God', '“’ĕlōhîm'],
+    ['Matt', 22, 43, 'G2962', '21213', '‘Lord', '‘Kyrion'],
     ['Exod', 15, 2, 'H3050', '45775', 'The LORD', 'yāh'],
     ['Gen', 17, 1, 'H7706', '9180', 'Almighty', 'šadday'],
     ['Gen', 14, 18, 'H5945', '8163', 'Most High', '‘elyōwn'],

@@ -1,26 +1,44 @@
 import { useState } from 'react'
 import { readingEdition, useAppStore } from '@/store/useAppStore'
 import { BOOKS, BOOK_BY_ID } from '@shared/books'
+import type { CrossRef } from '@shared/types'
 import { mapPassage } from '@shared/passageMapping'
 
 // Canonical position of each book id, used to order grouped verse lists.
 const BOOK_RANK: Record<string, number> = Object.fromEntries(BOOKS.map((b, i) => [b.id, i]))
 
+type Reference = string | CrossRef
+const startKey = (ref: Reference) => typeof ref === 'string' ? ref : ref.ref
+const chipClass = 'text-[11px] px-1.5 py-0.5 rounded border border-line text-accent hover:bg-accent-soft'
+
 /** A single clickable verse-reference chip that jumps the reader to that verse. */
-function VerseChip({ refKey, displayEdition, followReader }: { refKey: string; displayEdition?: string; followReader?: boolean }): JSX.Element {
+function VerseChip({ refKey, displayEdition, followReader }: { refKey: Reference; displayEdition?: string; followReader?: boolean }): JSX.Element {
   const goToVerse = useAppStore((s) => s.goToVerse)
-  const [book, ch, v] = refKey.split('.')
+  const [book, ch, v] = startKey(refKey).split('.')
+  const end = typeof refKey === 'string' ? null : refKey.end
   const edition = useAppStore(s => displayEdition ?? (followReader ? readingEdition(s, book) : undefined))
   const canonical = { book, chapter: Number(ch), verse: Number(v) }
-  const native = edition && !edition.startsWith('imp_') ? mapPassage(canonical, 'KJV', edition) : null
+  // Cross-references cite KJV coordinates. Keep the range in that system so the
+  // reader can resolve each verse independently in editions with moved passages.
+  const native = typeof refKey === 'string' && edition && !edition.startsWith('imp_') ? mapPassage(canonical, 'KJV', edition) : null
   const ref = native ?? canonical
   const name = BOOK_BY_ID[ref.book]?.name ?? ref.book
+  if (end && (end.book !== book || !end.available)) {
+    const last = (BOOK_BY_ID[end.book]?.name ?? end.book) + ' ' + end.chapter + ':' + end.verse
+    return <span className="inline-flex flex-wrap items-center gap-1" role="group" aria-label="Cited passage endpoints">
+      <button className={chipClass} onClick={() => goToVerse(book, canonical.chapter, canonical.verse, 'KJV')}>{name} {ch}:{v}</button>
+      <span>to</span>
+      {end.available
+        ? <button className={chipClass} onClick={() => goToVerse(end.book, end.chapter, end.verse, 'KJV')}>{last}</button>
+        : <span className="text-xs text-muted">{last} (unavailable in KJV)</span>}
+    </span>
+  }
   return (
     <button
-      onClick={() => goToVerse(ref.book, ref.chapter, ref.verse, native ? edition : 'KJV')}
-      className="text-[11px] px-1.5 py-0.5 rounded border border-line text-accent hover:bg-accent-soft"
+      onClick={() => goToVerse(ref.book, ref.chapter, ref.verse, native ? edition : 'KJV', end ?? undefined)}
+      className={chipClass}
     >
-      {name} {ref.chapter}:{ref.verse}{edition && !native ? ' (KJV)' : ''}
+      {name} {ref.chapter}:{ref.verse}{end && '–' + (end.chapter === ref.chapter ? end.verse : end.chapter + ':' + end.verse)}{edition && !native ? ' (KJV)' : ''}
     </button>
   )
 }
@@ -37,13 +55,13 @@ export default function VerseRefs({
   displayEdition,
   followReader
 }: {
-  refs: string[]
+  refs: Reference[]
   limit?: number
   groupByBook?: boolean
   displayEdition?: string
   followReader?: boolean
 }): JSX.Element {
-  const [page, setPage] = useState<{ refs: string[]; count: number } | null>(null)
+  const [page, setPage] = useState<{ refs: Reference[]; count: number } | null>(null)
   const count = page?.refs === refs ? page.count : limit ?? refs.length
   const show = limit ? refs.slice(0, count) : refs
   const more = limit && count < refs.length ? (
@@ -53,9 +71,9 @@ export default function VerseRefs({
   ) : null
 
   if (groupByBook) {
-    const groups = new Map<string, string[]>()
+    const groups = new Map<string, Reference[]>()
     for (const r of show) {
-      const book = r.split('.')[0]
+      const book = startKey(r).split('.')[0]
       const arr = groups.get(book)
       if (arr) arr.push(r)
       else groups.set(book, [r])
@@ -63,9 +81,9 @@ export default function VerseRefs({
     const ordered = [...groups.entries()].sort(
       (a, b) => (BOOK_RANK[a[0]] ?? 999) - (BOOK_RANK[b[0]] ?? 999)
     )
-    const byRef = (a: string, b: string): number => {
-      const [, ac, av] = a.split('.')
-      const [, bc, bv] = b.split('.')
+    const byRef = (a: Reference, b: Reference): number => {
+      const [, ac, av] = startKey(a).split('.')
+      const [, bc, bv] = startKey(b).split('.')
       return Number(ac) - Number(bc) || Number(av) - Number(bv)
     }
     return (

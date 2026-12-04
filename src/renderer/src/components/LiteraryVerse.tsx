@@ -26,6 +26,7 @@ function SpeakerGuide({ sources, margin }: { sources: Attribution[]; margin: boo
     }
     const closeEscape = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault()
         setOpen(false)
         trigger.current?.focus({ preventScroll: true })
       }
@@ -46,20 +47,21 @@ function SpeakerGuide({ sources, margin }: { sources: Attribution[]; margin: boo
     }
   }, [open])
   const anchor = open ? trigger.current?.getBoundingClientRect() : undefined
+  const noteLabel = `Open speaker and quotation note (${sources.map(s => s.label).join(', ')})`
   const button = <button ref={trigger} type="button" tabIndex={-1} data-passage-action=""
     className={`reader-marker text-accent hover:underline ${margin ? 'absolute bottom-0 [inset-inline-end:0.5em] text-sm' : ''}`}
-    data-label="❝" title="Speaker and quotation guide" aria-label={`Speaker guide: ${sources.map(s => s.label).join(', ')}`}
+    data-label="❝" title={noteLabel + ' to see its source'} aria-label={noteLabel}
     aria-controls={open ? id : undefined} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} />
   return <>
     {margin ? <span data-speaker-placement="margin" className="relative inline-block w-0 align-baseline select-none font-sans">{button}</span> :
       <sup data-speaker-placement="inline" className="align-super select-none font-sans text-[0.68em] mx-0.5">{button}</sup>}
     {anchor && createPortal(
-      <div ref={panel} role="dialog" id={id} tabIndex={-1} aria-label="Speaker and quotation guide"
+      <div ref={panel} role="dialog" data-speaker-note="" id={id} tabIndex={-1} aria-label="Speaker and quotation note"
         className="fixed z-50 w-72 max-w-[calc(100vw-1rem)] max-h-[40vh] overflow-auto rounded-md border border-line bg-panel p-3 font-sans text-sm text-ink shadow-lg"
         style={{ left: Math.max(8, Math.min(anchor.left, window.innerWidth - 296)),
           ...(anchor.bottom + window.innerHeight * 0.4 > window.innerHeight
             ? { bottom: window.innerHeight - anchor.top + 3 } : { top: anchor.bottom + 3 }) }}>
-        <button className="float-right px-1 text-muted hover:text-accent" type="button" aria-label="Close speaker guide"
+        <button data-dismiss-speaker-note className="float-right px-1 text-muted hover:text-accent" type="button" aria-label="Close speaker and quotation note"
           onClick={() => { setOpen(false); trigger.current?.focus({ preventScroll: true }) }}>×</button>
         {sources.map((source, i) => <div key={i} className={i ? 'mt-2 pt-2 border-t border-line' : ''}>
           <div className="font-medium">{source.label}</div>

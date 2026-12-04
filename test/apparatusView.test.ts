@@ -85,3 +85,15 @@ it('lists the Greek translation independently and orders a documented Hebrew pai
   expect(host.querySelector('[lang=grc]')?.textContent).toBe('Λουδιιμ')
   expect(host.textContent).toContain('TAHOT reading text')
 })
+
+it('distinguishes an absent edition verse and only confirms agreement when all three sequences are verified', async () => {
+  const ref = { book: 'Matt', chapter: 17, verse: 21 }
+  readVerse.mockResolvedValueOnce({ kind: 'unavailable' }).mockResolvedValueOnce({
+    kind: 'greek', ref, readings: { TR: reading('καὶ'), BYZ: reading('καὶ'), NA: { ...reading('καὶ'), orderStatus: 'unknown' } }
+  })
+  await act(async () => root.render(createElement(OriginalVerseComparison, { ...ref, translation: 'BSB', initiallyOpen: true })))
+  expect(host.textContent).toContain('Matthew 17:21 is unavailable in the bundled BSB text.')
+  await act(async () => root.render(createElement(OriginalVerseComparison, { ...ref, translation: 'KJV', initiallyOpen: true })))
+  expect(host.querySelectorAll('[lang=grc]')).toHaveLength(3)
+  expect(host.textContent).not.toContain('same sequence')
+})

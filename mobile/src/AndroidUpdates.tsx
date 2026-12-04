@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { App } from '@capacitor/app'
 import { isNewerVersion } from '@shared/semver'
+import PreferenceToggle from '@/components/PreferenceToggle'
 import {
   apkUpdater, autoChecksEnabled, cachedUpdate, checkAndroidUpdates, setAutoChecks,
   type AndroidUpdate, type DownloadState
@@ -129,7 +130,7 @@ export default function AndroidUpdates() {
       {installed && <p className="status">Installed version {installed}</p>}
       <label className="setting-row">
         Check GitHub on launch
-        <input type="checkbox" checked={enabled} onChange={e => {
+        <PreferenceToggle checked={enabled} onChange={e => {
           setAutoChecks(e.target.checked)
           setEnabled(e.target.checked)
         }} />

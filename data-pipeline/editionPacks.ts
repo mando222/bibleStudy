@@ -9,6 +9,7 @@ import alignmentInputs from './assets/word-source-hashes.json'
 import { BOOKS } from '../src/shared/books'
 import { splitVerseUnits } from '../src/shared/verseUnits'
 import { countSourceSpans } from '../src/main/db/sourceWordCoverage'
+import { publisherClosingPunctuation, quotedAlignments } from './quotedAlignments'
 import { applyEvidence, type ReviewRow } from './editionReviews'
 import { buildDerivedTags } from './editionInference'
 
@@ -179,7 +180,7 @@ function coverage(dir: string, m: Manifest) {
     c.taggedTokens = load('tokens').filter((t) => t[5]).length
     for (const [, , tags] of load('inferred'))
       c.inferredLinks += (String(tags).match(/[HG]\d+/g) ?? []).length
-    for (const a of load('alignments')) {
+    for (const a of [...load('alignments'), ...load('publisherAlignments')]) {
       c.alignmentLinks++
       c.standaloneLinks += Number(a[12])
       restored.add(a[0] + '.' + a[1])
@@ -244,7 +245,7 @@ This data uses the native addresses of ${id}. The exact bundled books are listed
 
 The initial migration uses the Open Bible Study v0.5.0 corpus (commit ${MIGRATION}). The input snapshots and manifest checksums identify the available upstream revisions. Export can read the stored source archives directly from the edition checkout. The inventory lists additional source investigations. Coverage counts verified spans separately from inferred lookup and records verses without restoration data. The inference inputs are the KJV and BSB token layers and openscriptures/strongs lexicon at the migration revision. Editions with inferred tags record the input row and method digests in manifest.inferenceInputs. Verify new occurrence links against the named source row. Keep unconfirmed English matches out of restoration.
 
-## Regeneration and review
+${id === 'BSB' ? 'The BSB publisherAlignments layer records additional quoted spans from the pinned Berean table. The importer checks the opening mark, printed English, source spelling, morphology and occurrence position. It also checks the publisher’s punctuation fields before allowing a trailing apostrophe to act as a closing quotation mark. Run seal bsb to regenerate the additional spans and validate bsb to compare them with the publisher rows.\n\n' : ''}## Regeneration and review
 
 Clone [Open Bible Study](https://github.com/mando222/bibleStudy) recursively, install its npm dependencies and run the following from the app checkout. The [v0.5.0 Android release](https://github.com/mando222/bibleStudy/releases/download/v0.5.0/Open-Bible-Study-Android-0.5.0.apk) contains the migration database. The APK SHA-256 is 0bbdcc8288040a37b9573f55cdb9c86d6376a90bc94c585b4e231f4c43e748a9. Extract its assets/library/bible.pack member and decompress it with gzip to obtain the SQLite file used by the commands below.
 
@@ -292,6 +293,24 @@ function snapshot(cache: string, packed: string, compressed: boolean) {
   const bytes = readFileSync(packed)
   return compressed ? gunzipSync(bytes) : bytes
 }
+function bereanAdditions(dir: string) {
+  const publisher = gunzipSync(readFileSync(join(dir, 'sources/bsb_tables.tsv.gz')))
+  ensure(checksum(publisher) === BEREAN, 'BSB publisher TSV digest mismatch')
+  return quotedAlignments(publisher.toString('utf8'), book => ({
+    tokens: rows<Row>(join(dir, 'tokens', book + '.jsonl')),
+    alignments: rows<Row>(join(dir, 'alignments', book + '.jsonl'))
+  }))
+}
+
+function writeBereanAdditions(dir: string, m: Manifest) {
+  m.layers = { ...columns, publisherAlignments: columns.alignments }
+  for (const [book, links] of bereanAdditions(dir)) {
+    const file = join(dir, 'publisherAlignments', book + '.jsonl')
+    if (links.length) put(file, links.map(row => JSON.stringify(row)).join('\n') + '\n')
+    else rmSync(file, { force: true })
+  }
+}
+
 function exportPacks(db: DatabaseSync, only?: string) {
   const inputs = inferenceInputs(db)
   for (const id of selected(only)) {
@@ -371,6 +390,7 @@ function exportPacks(db: DatabaseSync, only?: string) {
         if (lines.length) put(join(dir, layer, book + '.jsonl'), lines.join('\n') + '\n')
       }
     }
+    if (id === 'BSB') writeBereanAdditions(dir, m)
     if (!existsSync(join(dir, 'inventory.json')))
       json(join(dir, 'inventory.json'), { edition: id, migration: MIGRATION, sources: m.inputs })
     put(join(dir, '.gitattributes'), '* text=auto eol=lf\n*.gz binary\n*.zip binary\n')
@@ -391,7 +411,8 @@ function validate(id: string) {
   )
   const m = read<Manifest>(join(dir, 'manifest.json'))
   ensure(m.format === 1 && m.edition.id === id, id + ' incompatible manifest or edition ID')
-  ensure(JSON.stringify(m.layers) === JSON.stringify(columns), id + ' unsupported layer schema')
+  const expectedLayers = id === 'BSB' && m.layers.publisherAlignments ? { ...columns, publisherAlignments: columns.alignments } : columns
+  ensure(JSON.stringify(m.layers) === JSON.stringify(expectedLayers), id + ' unsupported layer schema')
   ensure(
     m.books.length &&
       new Set(m.books).size === m.books.length &&
@@ -410,12 +431,20 @@ function validate(id: string) {
     JSON.stringify(read(join(dir, 'coverage.json'))) === JSON.stringify(coverage(dir, m)),
     id + ' coverage does not match its book files'
   )
-  for (const layer of [...Object.keys(columns), 'evidence']) {
+  for (const layer of [...Object.keys(m.layers), 'evidence']) {
     for (const path of Object.keys(actual).filter((p) => p.startsWith(layer + '/')))
       ensure(
         m.books.some((b) => path === layer + '/' + b + '.jsonl'),
         id + ' unrecognized book file ' + path
       )
+  }
+  if (m.layers.publisherAlignments) {
+    for (const [book, verified] of bereanAdditions(dir)) {
+      ensure(JSON.stringify(rows(join(dir, 'publisherAlignments', book + '.jsonl'))) === JSON.stringify(verified),
+        'BSB quoted publisher evidence differs for ' + book)
+    }
+  } else {
+    ensure(!Object.keys(actual).some(path => path.startsWith('publisherAlignments/')), id + ' unexpected publisherAlignments layer')
   }
   return m
 }
@@ -452,14 +481,16 @@ function importEdition(db: DatabaseSync, m: Manifest) {
   const insStandalone = db.prepare('INSERT INTO source_word_singletons VALUES(?,?,?,?,?,?)')
   const insUnique = db.prepare('INSERT INTO interlinear_source_rows VALUES(?,?,?,?)')
   const insOccurrence = db.prepare(
-    'INSERT INTO edition_occurrences VALUES(' + Array(24).fill('?').join(',') + ')'
+    'INSERT INTO edition_occurrences VALUES(' + Array(25).fill('?').join(',') + ')'
   )
   const bereanRevision = m.inputs.find((input) => input.asset === 'bsb_tables.tsv')?.sha256 ?? ''
   if (id === 'BSB' || id === 'KJV')
     ensure(/^[a-f0-9]{64}$/.test(bereanRevision), id + ' lacks the Berean migration source revision')
+  let closingQuotes: ReturnType<typeof publisherClosingPunctuation> | undefined
   if (id === 'BSB') {
     const publisher = gunzipSync(readFileSync(join(dir, 'sources/bsb_tables.tsv.gz')))
     ensure(checksum(publisher) === bereanRevision, 'BSB publisher TSV digest mismatch')
+    if (m.layers.publisherAlignments) closingQuotes = publisherClosingPunctuation(publisher.toString('utf8'))
   }
   const chapters = new Set<string>()
   let verses = 0
@@ -509,22 +540,11 @@ function importEdition(db: DatabaseSync, m: Manifest) {
       )
       insInferred.run(id, book, c, v, tags)
     }
-    for (const [
-      c,
-      v,
-      first,
-      last,
-      pos,
-      row,
-      lang,
-      english,
-      form,
-      translit,
-      strongs,
-      morph,
-      standalone,
-      unique
-    ] of load('alignments')) {
+    const migrated = load('alignments')
+    const additions = m.layers.publisherAlignments ? rows<Row>(join(dir, 'publisherAlignments', book + '.jsonl')) : []
+    const publisherBook = book === 'Ps' ? 'Psalm' : BOOKS.find(b => b.id === book)?.name
+    for (const [index, alignment] of [...migrated, ...additions].entries()) {
+      const [c, v, first, last, pos, row, lang, english, form, translit, strongs, morph, standalone, unique] = alignment
       const group = tokens.get(key(c, v))
       ensure(
         group &&
@@ -546,7 +566,8 @@ function importEdition(db: DatabaseSync, m: Manifest) {
           group[Number(pos)][6] === form && group[Number(pos)][7] === translit,
           id + ' mismatched publisher token ' + row
         )
-      insSpan.run(id, book, c, v, first, last, pos, row, lang)
+      // Preserve the migration tables so parity can verify the original evidence independently.
+      if (index < migrated.length) insSpan.run(id, book, c, v, first, last, pos, row, lang)
       if (standalone) insStandalone.run(id, book, c, v, last, row)
       if (id === 'BSB' && unique) insUnique.run(book, c, v, row)
       const cite =
@@ -554,6 +575,10 @@ function importEdition(db: DatabaseSync, m: Manifest) {
           ? 'Berean Translation Table'
           : 'KJV Strong’s tagging; Berean Translation Table; ' +
             (lang === 'Greek' ? 'Textus Receptus' : 'Masoretic Text')
+      const trailer = String(group[Number(last)][4]).trimEnd()
+      const quote = trailer.startsWith('’')
+        ? closingQuotes?.get([publisherBook + ' ' + c + ':' + v, lang, row].join('/'))
+        : undefined
       insOccurrence.run(
         id,
         book,
@@ -578,7 +603,8 @@ function importEdition(db: DatabaseSync, m: Manifest) {
         cite + ' · ' + book + ' ' + c + ':' + v + ' · row ' + row,
         standalone,
         unique,
-        1
+        1,
+        quote && quote.english === english && quote.punctuation === trailer ? trailer : null
       )
     }
   }
@@ -688,11 +714,15 @@ function parity(base: string, path: string) {
     ['BSB', 348742],
     ['KJV', 2051]
   ] as const) {
-    const count = db
-      .prepare("SELECT count(*) n FROM edition_occurrences WHERE translation_id=? AND source_edition='BSB'")
-      .get(id)
-    ensure(count?.n === n, id + ' failed occurrence migration: ' + count?.n)
-    console.log(id + ': ' + n + ' verified spans')
+    const counts = db.prepare(`SELECT COUNT(*) total, COUNT(s.source_row) migrated
+      FROM edition_occurrences o LEFT JOIN previous.source_word_spans s
+      USING (translation_id,book_id,chapter,verse,start_position,end_position,language,source_row)
+      WHERE o.translation_id=? AND o.source_edition='BSB'`).get(id)
+    const dir = join(ROOT, id.toLowerCase())
+    const manifest = read<Manifest>(join(dir, 'manifest.json'))
+    const added = manifest.books.reduce((sum, book) => sum + rows(join(dir, 'publisherAlignments', book + '.jsonl')).length, 0)
+    ensure(counts?.migrated === n && counts.total === n + added, id + ' failed occurrence parity: ' + JSON.stringify(counts))
+    console.log(id + ': ' + n + ' migrated spans and ' + added + ' additional publisher spans')
   }
   console.log(
     'Inferred verse records updated after native reference mapping:',
@@ -730,6 +760,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         registerReviews(dir, id)
         writeReadme(dir, m.edition)
       }
+      if (id === 'BSB') writeBereanAdditions(dir, m)
       seal(dir, m)
     }
   else if (command === 'export') {

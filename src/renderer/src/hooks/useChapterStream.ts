@@ -19,15 +19,17 @@ export function useReadingSequence(edition: string, interlinear: boolean) {
   }, [data, chronological])
 }
 
-/** A sliding three-chapter window. Keep the visible passage stationary when the chapter
- * above it loads, changes height, or falls out of the window. */
+/** Buffer enough text to scroll into the next chapter. Keep the visible passage stationary
+ * when the chapter above it loads, changes height, or falls out of the window. */
 export function useChapterStream(container: RefObject<HTMLDivElement>, ref: ChapterRef, interlinear: boolean,
   onEnter?: (ref: Chapter) => void) {
   const sequence = useReadingSequence(ref.translation, interlinear)
   const current = chapterKey(ref)
   const index = sequence.findIndex(r => chapterKey(r) === current)
-  const candidates = index < 0 ? [ref] : sequence.slice(Math.max(index - 1, 0), index + 2)
   const [buffered, setBuffered] = useState<string[]>([])
+  let end = index + 1
+  while (index >= 0 && end < sequence.length && buffered.includes(chapterKey(sequence[end]))) end++
+  const candidates = index < 0 ? [ref] : sequence.slice(Math.max(index - 1, 0), end)
   const pages = candidates.filter(r => chapterKey(r) === current || buffered.includes(chapterKey(r)))
   const previousPage = index > 0 ? sequence[index - 1] : null
   const nextPage = index >= 0 ? sequence[index + 1] : null
@@ -49,8 +51,20 @@ export function useChapterStream(container: RefObject<HTMLDivElement>, ref: Chap
     const wanted = [current]
     if (previousPage && (view.top - bounds.top < preload || buffered.includes(chapterKey(previousPage))))
       wanted.unshift(chapterKey(previousPage))
-    if (nextPage && (bounds.bottom - view.bottom < preload || buffered.includes(chapterKey(nextPage))))
+    if (nextPage && (bounds.bottom - view.bottom < preload || buffered.includes(chapterKey(nextPage)))) {
       wanted.push(chapterKey(nextPage))
+      const following = sequence.slice(index + 2, end)
+      wanted.push(...following.map(chapterKey))
+      // A short chapter cannot reach the top if there is less than a screenful
+      // after its heading. Grow the tail until that chapter can be entered.
+      const next = block.nextElementSibling
+      const tail = el.querySelector<HTMLElement>('[data-flow-chapter]:last-child')
+      const more = sequence[end]
+      if (next && tail && more && tail.querySelector('[data-verse]') &&
+          tail.getBoundingClientRect().bottom - next.getBoundingClientRect().top < el.clientHeight) {
+        wanted.push(chapterKey(more))
+      }
+    }
     if (wanted.join('|') !== buffered.join('|')) setBuffered(wanted)
   }
 
@@ -75,8 +89,7 @@ export function useChapterStream(container: RefObject<HTMLDivElement>, ref: Chap
     reconcile()
     bufferNearby()
     const observer = new ResizeObserver(() => { reconcile(); bufferNearby() })
-    if (preceding) observer.observe(preceding)
-    observer.observe(activeChapter(el))
+    for (const page of el.querySelectorAll('[data-flow-chapter]')) observer.observe(page)
     observer.observe(el)
     return () => observer.disconnect()
   }, [container, active, windowKey, sequence, buffered])
@@ -115,5 +128,5 @@ export function useChapterStream(container: RefObject<HTMLDivElement>, ref: Chap
     enter(page, verse, false)
     return true
   }
-  return { pages, enter, crossBoundary, input: () => { userScroll.current = true } }
+  return { pages, lastChapter: sequence.at(-1), enter, crossBoundary, input: () => { userScroll.current = true } }
 }

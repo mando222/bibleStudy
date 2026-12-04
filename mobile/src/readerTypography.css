@@ -156,12 +156,12 @@
   font-size: var(--reading-size);
   line-height: inherit;
 }
-/* The speaker guide is portalled to body alongside the phone application. */
-[role='dialog'][aria-label='Speaker and quotation guide'] {
+/* The speaker note is portalled to body alongside the phone application. */
+[data-speaker-note] {
   font-size: var(--type-body);
   line-height: 1.5;
 }
-[role='dialog'][aria-label='Speaker and quotation guide'] .text-xs {
+[data-speaker-note] .text-xs {
   font-size: var(--type-meta);
 }
 

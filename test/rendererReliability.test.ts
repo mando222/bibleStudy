@@ -237,6 +237,43 @@ describe('reader position', () => {
     expect(readPosition()).toMatchObject({ book: 'John', chapter: 3, scroll: 380 })
   })
 
+  it('can scroll past a short chapter even when two whole chapters fit on screen', async () => {
+    const chapters = [1, 2, 3, 4, 5].map(chapter => ({ book: 'Ps', chapter }))
+    let relayout = () => {}
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: () => void) { relayout = callback }
+      observe() {}
+      disconnect() {}
+    })
+    Object.assign(window.api, {
+      listReadingChapters: async () => chapters,
+      getChapter: async (ref: VerseRef) => ({ ...ref, verses: [{ verse: 1, text: 'Verse', tokens: [] }] }),
+      listHighlights: async () => [], listNotes: async () => []
+    })
+    useAppStore.setState({ book: 'Ps', chapter: 1, primary: 'KJV', parallels: ['KJV'] })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(200)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function(this: HTMLElement) {
+      const pane = this.closest<HTMLElement>('[data-reader-scroll]')
+      const section = this.closest('[data-flow-chapter]')
+      if (!pane || !section) return new DOMRect(0, 0, 600, 600)
+      const i = [...pane.querySelectorAll('[data-flow-chapter]')].indexOf(section)
+      return new DOMRect(0, i * 200 - pane.scrollTop, 600, 200)
+    })
+    await act(async () => root.render(createElement(ReadingPanel)))
+    // Deliver size changes as each buffered chapter replaces its loading state.
+    for (let i = 0; i < 5; i++) await act(async () => relayout())
+    const pane = host.querySelector<HTMLElement>('[data-reader-scroll]')!
+    const maxScroll = pane.querySelectorAll('[data-flow-chapter]').length * 200 - pane.clientHeight
+    expect(maxScroll).toBeGreaterThanOrEqual(200)
+    await act(async () => {
+      pane.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 200 }))
+      pane.scrollTop = 200
+      pane.dispatchEvent(new Event('scroll'))
+    })
+    expect(useAppStore.getState()).toMatchObject({ book: 'Ps', chapter: 2 })
+  })
+
   it('keeps a verse-zero anchor in older saved positions', () => {
     expect(parsePosition({ book: 'Ps', chapter: 3, verse: 0, translation: 'BSB' })).toMatchObject({ verse: 0, scroll: null, interlinear: false })
   })
@@ -1050,5 +1087,34 @@ describe('protecting personal study edits', () => {
     await clickButton('Restore')
     expect(host.querySelector('textarea')!.value).toBe('Restored words')
     expect(host.textContent).toContain('Recently deleted (0)')
+  })
+})
+
+describe('cross-reference ranges', () => {
+  it('opens the cited KJV range even while reading interlinear and labels unavailable book endpoints', async () => {
+    const refs = [
+      { ref: 'Heb.6.20', toVerseEnd: 3, end: { book: 'Heb', chapter: 7, verse: 3, available: true }, votes: 1 },
+      { ref: '1John.4.9', toVerseEnd: 10, end: { book: '1John', chapter: 4, verse: 10, available: true }, votes: 1 },
+      { ref: '2Chr.36.22', toVerseEnd: 3, end: { book: 'Ezra', chapter: 1, verse: 3, available: true }, votes: 1 },
+      { ref: '2John.1.1', toVerseEnd: 15, end: { book: '3John', chapter: 1, verse: 15, available: false }, votes: 1 }
+    ]
+    const getCrossReferences = vi.fn().mockResolvedValue(refs)
+    Object.assign(window.api, { getCrossReferences })
+    useAppStore.setState({ interlinear: true, interlinearEdition: 'NA', referenceEdition: 'LXX',
+      book: 'Ps', chapter: 50, activeVerse: 3 })
+    await act(async () => root.render(createElement(CrossRefsPanel)))
+    expect(getCrossReferences).toHaveBeenCalledWith('Ps', 51, 1)
+    expect(host.textContent).toContain('Psalms 50:3 (LXX) · Psalms 51:1 (KJV)')
+    const button = (label: string) => [...host.querySelectorAll('button')].find(b => b.textContent === label)
+    expect(button('1 John 4:9–10')).toBeDefined()
+    expect(button('2 Chronicles 36:22')).toBeDefined()
+    expect(host.textContent).toContain('3 John 1:15 (unavailable in KJV)')
+    expect(button('3 John 1:15')).toBeUndefined()
+    await act(async () => button('Hebrews 6:20–7:3')!.click())
+    expect(useAppStore.getState().navigationRange).toEqual({
+      book: 'Heb', chapter: 6, firstVerse: 20, lastChapter: 7, lastVerse: 3, edition: 'KJV', interlinear: false
+    })
+    await act(async () => button('Ezra 1:3')!.click())
+    expect(useAppStore.getState()).toMatchObject({ book: 'Ezra', chapter: 1, activeVerse: 3, navigationRange: null })
   })
 })

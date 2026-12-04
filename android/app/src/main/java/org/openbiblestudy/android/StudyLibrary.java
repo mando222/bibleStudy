@@ -184,6 +184,7 @@ final class StudyLibrary implements AutoCloseable {
                 .put("evidence", editionPacks ? span.getString("evidence") : translation.equals("BSB") ? "aligned" : "corroborated")
                 .put("canReplaceAlone", span.getInt("standalone") == 1);
             if (editionPacks) {
+                if (!span.isNull("closing_punctuation")) source.put("closingPunctuation", span.getString("closing_punctuation"));
                 JSObject ref = new JSObject().put("book", span.getString("source_book"))
                     .put("chapter", span.getInteger("source_chapter")).put("verse", span.getInteger("source_verse"));
                 if (!span.isNull("source_position")) ref.put("position", span.getInteger("source_position"));

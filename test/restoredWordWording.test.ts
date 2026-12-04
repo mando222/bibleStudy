@@ -76,6 +76,23 @@ describe.skipIf(!existsSync('resources/bible.sqlite'))('published wording in res
     expect(publishedSelection(host, selection)?.text).toBe(text)
   })
 
+  it('restores the name within the quoted oath in Hosea and copies every printed word and punctuation mark', async () => {
+    const ref = { translation: 'BSB', book: 'Hos', chapter: 4, verse: 15 }
+    const text = await renderVerse(ref)
+    expect(host.textContent).toContain('‘As surely as YHWH lives!’')
+    const { word, wording } = await openWord('Hebrew:520167')
+    expect(word.textContent).toBe('YHWH')
+    expect(wording).toBe('the LORD')
+    const selection = document.createRange()
+    selection.selectNodeContents(host)
+    expect(publishedSelection(host, selection)?.text).toBe(text)
+    await renderVerse({ ...ref, verse: 16 })
+    expect(host.textContent).toContain('Can YHWH now shepherd them')
+    expect((await openWord('Hebrew:520185')).wording).toBe('the LORD')
+    await renderVerse({ ...ref, translation: 'KJV' })
+    expect(host.querySelector('[data-restored-word]')).toBeNull()
+  })
+
   it('uses each translation’s printed capitalization and offers no link for an uncorroborated occurrence', async () => {
     await renderVerse({ translation: 'BSB', book: 'Gen', chapter: 2, verse: 18 })
     expect(await openWord('Hebrew:1135')).toMatchObject({ edition: 'BSB', wording: 'The LORD' })

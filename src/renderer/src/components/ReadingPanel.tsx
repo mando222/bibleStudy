@@ -350,7 +350,7 @@ function Column({ translation, index, canRemove, book, chapter, independent, ali
         {stream.pages.map((page, i) => {
           const active = chapterKey(page) === chapterKey(ref)
           return <ColumnPage key={chapterKey(page)} {...page} translation={translation} active={active}
-            before={!active && i === 0}
+            before={!active && i === 0} last={stream.lastChapter != null && chapterKey(page) === chapterKey(stream.lastChapter)}
             containerRef={containerRef} enter={stream.enter} onReady={first => setLoaded({ key, first })} />
         })}
       </div>
@@ -358,8 +358,8 @@ function Column({ translation, index, canRemove, book, chapter, independent, ali
   )
 }
 
-function ColumnPage({ translation, book, chapter, active, before, containerRef, enter, onReady }: {
-  translation: string; book: string; chapter: number; active: boolean; before: boolean
+function ColumnPage({ translation, book, chapter, active, before, last, containerRef, enter, onReady }: {
+  translation: string; book: string; chapter: number; active: boolean; before: boolean; last: boolean
   containerRef: React.RefObject<HTMLDivElement>; enter: ReturnType<typeof useChapterStream>['enter']; onReady: (first?: number) => void
 }) {
   const { data, loading, error } = useChapter(translation, book, chapter)
@@ -456,7 +456,7 @@ function ColumnPage({ translation, book, chapter, active, before, containerRef, 
 
   return (
         <section ref={section} data-flow-chapter={chapterKey({ book, chapter })} data-flow-active={active || undefined}
-        data-flow-before={before || undefined} className="max-w-prose mx-auto px-8 py-8" onMouseUp={touch ? undefined : onMouseUp}>
+        data-flow-before={before || undefined} style={last ? { minHeight: '100%' } : undefined} className="max-w-prose mx-auto px-8 py-8" onMouseUp={touch ? undefined : onMouseUp}>
         <div aria-hidden="true" className="mb-4 border-t border-line pt-3 text-sm text-muted">
           {bookName}{display.chapterNumbers && ` ${chapter}`}
         </div>

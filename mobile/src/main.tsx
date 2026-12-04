@@ -1,4 +1,5 @@
 import RestoreNotice from './RestoreNotice'
+import { PhoneToggleProvider } from '@/components/PreferenceToggle'
 import { createRoot } from 'react-dom/client'
 import { initializeMobileApi } from './bootstrap'
 import { initializeStudyStorage, studyStorageKey } from '@/lib/studyPreferences'
@@ -52,7 +53,7 @@ async function start() {
     }
     initializePhonePreferences()
     const { default: App } = await import('./App')
-    root.render(<><App /><RestoreNotice /></>)
+    root.render(<PhoneToggleProvider><App /><RestoreNotice /></PhoneToggleProvider>)
   } catch (error) {
     root.render(
       <div className="startup" role="alert">
