@@ -167,7 +167,7 @@ export default function InterlinearReader({
         : stream.pages.map((page, i) => {
           const active = chapterKey(page) === chapterKey(ref)
           return <InterlinearChapter key={chapterKey(page)} {...page} effective={ref.translation} stack={stack} labels={labels}
-            parses={parses} active={active} before={!active && i === 0}
+            parses={parses} active={active} before={!active && i === 0} last={stream.lastChapter != null && chapterKey(page) === chapterKey(stream.lastChapter)}
             chapterNumbers={display.chapterNumbers} verseNumbers={display.verseNumbers} selected={active ? selected || null : null}
             catalogLoading={catalog.loading} onSelect={verse => stream.enter(page, verse, true)}
             onReady={result => setLoaded({ key: activeKey, data: result })} />
@@ -177,10 +177,10 @@ export default function InterlinearReader({
   )
 }
 
-function InterlinearChapter({ book, chapter, effective, stack, labels, parses, active, before,
+function InterlinearChapter({ book, chapter, effective, stack, labels, parses, active, before, last,
   chapterNumbers, verseNumbers, selected, catalogLoading, onSelect, onReady }: {
   book: string; chapter: number; effective: string; stack: string[]; labels: Record<string, string>; parses: boolean
-  active: boolean; before: boolean; chapterNumbers: boolean; verseNumbers: boolean
+  active: boolean; before: boolean; last: boolean; chapterNumbers: boolean; verseNumbers: boolean
   selected: { book: string; chapter: number; verse: number } | null; catalogLoading: boolean
   onSelect: (verse: number) => void; onReady: (data: InterlinearContent) => void
 }) {
@@ -192,7 +192,7 @@ function InterlinearChapter({ book, chapter, effective, stack, labels, parses, a
     if (active && data) onReady(data)
   }, [data, active, parses])
   return <section data-flow-chapter={chapterKey({ book, chapter })} data-flow-active={active || undefined}
-        data-flow-before={before || undefined} className="max-w-5xl mx-auto px-8 py-4">
+        data-flow-before={before || undefined} style={last ? { minHeight: '100%' } : undefined} className="max-w-5xl mx-auto px-8 py-4">
         <div aria-hidden="true" className="mb-4 border-t border-line pt-3 text-sm text-muted">
           {BOOK_BY_ID[book]?.name ?? book}{chapterNumbers && ` ${chapter}`}
         </div>

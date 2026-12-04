@@ -36,6 +36,8 @@ The app project maintains shared original texts, passage numbering, lexicons and
 
 The release compares all nine editions with the SQLite database shipped in the v0.5.0 Android release. The published verses, native addresses, and edition layout records match. The baseline includes 348,742 BSB and 2,051 KJV verified spans, with their source forms and display rules. The historic KJV token layer also includes dictionary tags inferred from printed small-cap LORD and GOD. Those tags alone cannot enable restoration. Fifty inferred verse records changed when inference started using mapped verse addresses.
 
+BSB retains the migration alignments and stores additional publisher-confirmed occurrences in `publisherAlignments/`. For example, the opening quotation and English phrase in Hosea 4:15 are separate fields of Berean row 520167. The build verifies both against the printed span. The reader preserves surrounding words and punctuation when displaying or copying the verse. A trailing apostrophe requires separate punctuation evidence from the publisher.
+
 | New evidence in v0.6.0 | KJV | WEB | ASV |
 | --- | ---: | ---: | ---: |
 | Additional verified occurrences | 62,112 | 1 | 1 |

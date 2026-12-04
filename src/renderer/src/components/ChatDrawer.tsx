@@ -1,3 +1,4 @@
+import StudyDrawer from './StudyDrawer'
 import { useEffect, useRef, useState } from 'react'
 import type { AiDoc, AiIndexStatus, AiSetupProgress, AiStatus, ChatCitation } from '@shared/types'
 import { useAppStore, type ChatMsg as Msg } from '@/store/useAppStore'
@@ -277,14 +278,7 @@ export default function ChatDrawer(): JSX.Element {
   }
 
   return (
-    <div
-      aria-label="Assistant"
-      aria-hidden={!open}
-      {...(!open ? { inert: '' } : {})}
-      className={`fixed inset-y-0 right-0 z-40 w-[440px] max-w-[92vw] bg-panel border-l border-line shadow-2xl flex flex-col transition-transform duration-200 ${
-        open ? 'translate-x-0' : 'translate-x-full'
-      }`}
-    >
+    <StudyDrawer name="Assistant" open={open} onClose={() => setOpen(false)}>
       <div className="h-12 shrink-0 border-b border-line px-3 flex items-center gap-2">
         <SparkleIcon className="w-5 h-5 text-accent" />
         <span className="font-semibold text-sm text-ink">Assistant</span>
@@ -335,7 +329,7 @@ export default function ChatDrawer(): JSX.Element {
             Clear
           </button>
         )}
-        <button onClick={() => setOpen(false)} className="w-7 h-7 rounded-md text-muted hover:bg-elevated">
+        <button aria-label="Close assistant" onClick={() => setOpen(false)} className="w-7 h-7 rounded-md text-muted hover:bg-elevated">
           ✕
         </button>
       </div>
@@ -529,7 +523,7 @@ export default function ChatDrawer(): JSX.Element {
           </div>
         </>
       )}
-    </div>
+    </StudyDrawer>
   )
 }
 

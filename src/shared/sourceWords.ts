@@ -89,7 +89,15 @@ function locator(english: RegExp): RegExp {
 export function locateEnglishTerm(id: string, english: string): EnglishTermSpan {
   const whole: EnglishTermSpan = { before: '', term: english, after: '' }
   const term = termsById.get(id)
-  if (!term?.name) return whole
+  if (!term) return whole
+  if (!term.name) {
+    // A printed opening quote belongs to the sentence. Require the entire remaining
+    // span to match the preset so a phrase like “loving devotion” stays intact.
+    const before = /^[“‘"'(]+/u.exec(english)?.[0]
+    if (before && term.english.test(english.slice(before.length)))
+      return { before, term: english.slice(before.length), after: '' }
+    return whole
+  }
   const found = locator(term.english).exec(english)
   if (!found) return whole
   // English may inflect a name it has already spelled, but a word printed after it is part of
@@ -124,6 +132,11 @@ export function publishedWording(part: VerseSegment): string {
 }
 
 export const isProtectedSourceName = (id: string): boolean => id === 'H3068' || id === 'H3069' || id === 'H3050'
+
+export function hasUnverifiedApostrophe(trailer: string, closingPunctuation?: string | null): boolean {
+  return /^['’]/u.test(trailer) &&
+    (!closingPunctuation || !/^’[’”.,;:!?…—]*$/u.test(closingPunctuation) || trailer.trimEnd() !== closingPunctuation)
+}
 
 /** `english` is the term itself, as located by {@link locateEnglishTerm} — never a whole phrase. */
 export function presetForm(source: Pick<SourceWord, 'strongs' | 'language' | 'text' | 'translit' | 'morph'>,
@@ -204,7 +217,8 @@ export function restoredVerseSegments(verse: Verse, ref: ChapterRef, enabled: bo
       const exact = exactIds.has(token.strongs)
       if (!exact && !termEnabled(token.strongs, terms)) continue
       const start = source.startPosition
-      if (!Number.isInteger(start) || start < 0 || start > end || /^['’]/u.test(token.trailer)) continue
+      if (!Number.isInteger(start) || start < 0 || start > end ||
+          hasUnverifiedApostrophe(token.trailer, source.closingPunctuation)) continue
       const before = tokens.slice(start, end)
       if (before.some(t => t.strongs || t.derived || t.sourceWord)) continue
       const original = before.map(t => t.surface + t.trailer).join('') + token.surface

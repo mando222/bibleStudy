@@ -1,11 +1,13 @@
 export const readingFeatures = {
   literary: 'Literary layout',
-  speakers: 'Speaker guides',
+  speakers: 'Speaker & quotation notes',
   structured: 'Structured passages',
   headings: 'Publisher headings',
   chapterNumbers: 'Chapter numbers',
   verseNumbers: 'Verse numbers'
 } as const
+
+export const speakerNotesHelp = 'Shows ❝ markers identifying a speaker or quotation. Open a marker for the explanation and source. Coverage varies by passage and translation.'
 
 export type ReadingFeature = keyof typeof readingFeatures
 export type DisplayFlags = Record<ReadingFeature, boolean>

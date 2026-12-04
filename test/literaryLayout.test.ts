@@ -110,7 +110,8 @@ it('opens the source behind a speaker mark only on request, including the review
     act(() => root.render(createElement(VerseView, { ...common, v: { verse: 3, ...native, tokens: null }, literary: true })))
     expect(host.querySelector('[aria-haspopup="dialog"]')).toBeNull()
     act(() => root.render(createElement(VerseView, { ...common, v: { verse: 3, ...native, tokens: null }, speakers: true })))
-    const mark = host.querySelector<HTMLButtonElement>('[aria-label="Speaker guide: Jesus"]')!
+    const mark = host.querySelector<HTMLButtonElement>('[aria-label="Open speaker and quotation note (Jesus)"]')!
+    expect(mark.title).toContain('to see its source')
     expect(mark.closest('[data-speaker-placement]')?.getAttribute('data-speaker-placement')).toBe('inline')
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     act(() => root.render(createElement(VerseView, { ...common, v: { verse: 3, ...native, tokens: null }, speakers: true, literary: true })))
@@ -122,7 +123,7 @@ it('opens the source behind a speaker mark only on request, including the review
     expect(document.querySelector('[role="dialog"]')).toBeNull()
     act(() => root.render(createElement(VerseView, { ...common, book: 'Acts', chapter: 15, speakers: true,
       v: { verse: 15, text: 'And to this agree the words of the prophets; as it is written,', tokens: null } })))
-    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Speaker guide: James introduces a quotation"]')!.click())
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Open speaker and quotation note (James introduces a quotation)"]')!.click())
     const note = document.querySelector('[role="dialog"]')
     expect(note?.textContent).toContain('Reviewed study note')
     expect(note?.textContent).toContain('Amos 9:11')

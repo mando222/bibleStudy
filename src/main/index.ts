@@ -31,14 +31,20 @@ const RENDERER_HTML = () => join(__dirname, '../renderer/index.html')
 
 /** External links open in the browser; in-app navigation away from the SPA is blocked. */
 function hardenWindow(win: BrowserWindow): void {
+  function openWebLink(url: string): void {
+    const target = URL.canParse(url) ? new URL(url) : null
+    if (target && (target.protocol === 'https:' || target.protocol === 'http:')) {
+      void shell.openExternal(target.href).catch(() => console.warn('Could not open the link in the default browser.'))
+    }
+  }
   win.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
+    openWebLink(details.url)
     return { action: 'deny' }
   })
   win.webContents.on('will-navigate', (e, url) => {
     if (url !== win.webContents.getURL()) {
       e.preventDefault()
-      if (/^https?:/.test(url)) shell.openExternal(url)
+      openWebLink(url)
     }
   })
 }

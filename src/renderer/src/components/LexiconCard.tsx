@@ -15,6 +15,7 @@ import StrongsText from './StrongsText'
 import Snippet from './Snippet'
 import WordFrequency, { useFrequencySettings } from './WordFrequency'
 import OriginalVerseComparison from './OriginalVerseComparison'
+import PreferenceToggle from './PreferenceToggle'
 
 interface CardProps {
   id: string | null
@@ -123,7 +124,7 @@ function OriginalFormControl({ id }: { id: string }): JSX.Element {
 
   return <section className="mt-3" aria-label="Restore in reader">
     <label className="flex items-start gap-2 text-sm text-ink">
-      <input type="checkbox" className="mt-1 accent-accent" checked={active}
+      <PreferenceToggle className="mt-1 accent-accent" checked={active}
         disabled={!active && !editions?.length} onChange={e => setSourceForm(id, e.target.checked)} />
       {divineName ? 'Show YHWH at verified occurrences' : 'Show this word’s source form at each verified occurrence'}
     </label>

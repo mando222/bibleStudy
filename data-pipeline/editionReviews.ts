@@ -65,7 +65,7 @@ export function applyEvidence(db: DatabaseSync, id: string, book: string, review
     'INSERT INTO verse_tokens (translation_id,book_id,chapter,verse,position,surface,trailer,strongs) VALUES(?,?,?,?,?,?,?,?)'
   )
   const evidence = db.prepare('INSERT INTO edition_token_evidence VALUES(?,?,?,?,?,?,?)')
-  const occ = db.prepare('INSERT INTO edition_occurrences VALUES(' + Array(24).fill('?').join(',') + ')')
+  const occ = db.prepare('INSERT INTO edition_occurrences VALUES(' + Array(24).fill('?').join(',') + ',NULL)')
   const original = db.prepare(
     'SELECT * FROM original_tokens WHERE edition=? AND book_id=? AND chapter=? AND verse=? AND position=?'
   )

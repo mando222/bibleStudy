@@ -855,8 +855,8 @@ async function buildCrossReferences(db: DatabaseSync): Promise<number> {
     return 0
   }
   const ins = db.prepare(
-    `INSERT INTO cross_references (from_book,from_chapter,from_verse,to_book,to_chapter,to_verse_start,to_verse_end,votes)
-     VALUES (?,?,?,?,?,?,?,?)`
+    `INSERT INTO cross_references (from_book,from_chapter,from_verse,to_book,to_chapter,to_verse_start,to_verse_end,to_chapter_end,to_book_end,votes)
+     VALUES (?,?,?,?,?,?,?,?,?,?)`
   )
   const lines = readFileSync(path, 'utf8').split('\n')
   let n = 0
@@ -871,12 +871,11 @@ async function buildCrossReferences(db: DatabaseSync): Promise<number> {
     const [toStart, toEnd] = toRef.split('-')
     const ts = parseRef(toStart)
     if (!ts) continue
-    let endV: number | null = null
-    if (toEnd) {
-      const te = parseRef(toEnd)
-      if (te && te.book === ts.book && te.ch === ts.ch) endV = te.v
-    }
-    ins.run(from.book, from.ch, from.v, ts.book, ts.ch, ts.v, endV, Number(votesStr) || 0)
+    const end = toEnd ? parseRef(toEnd) : null
+    if (toEnd && !end) throw new Error(`Invalid cross-reference endpoint: ${toRef}`)
+    ins.run(from.book, from.ch, from.v, ts.book, ts.ch, ts.v, end?.v ?? null,
+      end && (end.ch !== ts.ch || end.book !== ts.book) ? end.ch : null,
+      end && end.book !== ts.book ? end.book : null, Number(votesStr) || 0)
     n++
   }
   db.exec('COMMIT')

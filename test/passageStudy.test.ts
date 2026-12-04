@@ -1,7 +1,7 @@
 import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { bibleDb } from '../src/main/db/bible'
+import { bibleDb, getCrossReferences } from '../src/main/db/bible'
 import { readPassageContext, getPersonMap } from '../src/main/db/passageStudy'
 import { getEvents, getPerson } from '../src/main/db/graph'
 import { getReviewedSpeakers, getStudyStructures } from '../src/shared/passageStudy'
@@ -12,6 +12,19 @@ vi.mock('node:sqlite', () => createRequire(import.meta.url)('node:sqlite'))
 vi.mock('electron', () => ({ app: { getAppPath: () => process.cwd() } }))
 
 describe.skipIf(!existsSync('resources/bible.sqlite'))('cited study data', () => {
+  it('preserves the full cross-reference as cited, even across books and at an unavailable endpoint', () => {
+    for (const [book, chapter, verse, start, end] of [
+      ['John', 3, 16, '1John.4.9', { book: '1John', chapter: 4, verse: 10, available: true }],
+      ['Gen', 14, 18, 'Heb.6.20', { book: 'Heb', chapter: 7, verse: 3, available: true }],
+      ['Ezra', 4, 3, '2Chr.36.22', { book: 'Ezra', chapter: 1, verse: 3, available: true }],
+      ['Acts', 11, 30, '2John.1.1', { book: '3John', chapter: 1, verse: 15, available: false }]
+    ] as const) {
+      expect(getCrossReferences(book, chapter, verse).find(r => r.ref === start)?.end).toEqual(end)
+    }
+    expect(getCrossReferences('Gen', 1, 1).find(r => r.ref === 'Heb.1.10')?.end).toBeNull()
+    expect(getCrossReferences('Acts', 24, 25)).toHaveLength(97)
+  })
+
   it('distinguishes Moab the ancestor from the territory and people who share his name', () => {
     const db = bibleDb()!
     const ruth = readPassageContext(db, { edition: 'BSB', book: 'Ruth', chapter: 1, firstVerse: 22 })

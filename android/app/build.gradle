@@ -75,6 +75,14 @@ android.sourceSets.main.assets.srcDir(rootProject.file('../src/shared/moduleText
 android.sourceSets.androidTest.assets.srcDir(rootProject.file('../test/fixtures/imports'))
 tasks.named('preBuild') { dependsOn(prepareLibrary) }
 
+// Incremental APK updates can leave the previous 200 MB corpus as unused ZIP
+// space. A changed digest makes Gradle repackage from scratch on data updates.
+def libraryManifest = assetDirectory.map { it.file('library/manifest') }
+tasks.matching { it.name in ['packageDebug', 'packageRelease'] }.configureEach {
+    dependsOn prepareLibrary
+    inputs.property('offlineLibraryRevision', providers.fileContents(libraryManifest).asText)
+}
+
 tasks.register('stageTestApk', Copy) {
     dependsOn 'assembleDebug'
     from(layout.buildDirectory.file('outputs/apk/debug/app-debug.apk'))

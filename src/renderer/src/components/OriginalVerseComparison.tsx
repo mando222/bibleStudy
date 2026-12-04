@@ -97,10 +97,11 @@ export default function OriginalVerseComparison({ translation, book, chapter, ve
       {query.loading && <p role="status" className="text-xs text-muted">Loading source readings…</p>}
       {query.error && <button className="text-xs text-accent" onClick={query.retry}>Source texts unavailable · Retry</button>}
       {data?.kind === 'unmapped' && <p className="text-xs text-muted">No verified source-text reference for this passage.</p>}
-      {data && data.kind !== 'unmapped' && <>
+      {data?.kind === 'unavailable' && <p className="text-xs text-muted">{BOOK_BY_ID[book]?.name ?? book} {chapter}:{verse} is unavailable in the bundled {translation} text.</p>}
+      {(data?.kind === 'greek' || data?.kind === 'ot') && <>
         <p className="text-xs text-muted">Readings at {BOOK_BY_ID[data.ref.book]?.name} {data.ref.chapter}:{data.ref.verse} ({data.kind === 'ot' && data.nativeLxxOnly ? 'Swete numbering' : 'study numbering'}).
           {data.kind === 'greek' ? ' Greek editions as represented in STEPBible TAGNT.' : ' Masoretic reading from STEPBible TAHOT and Swete’s Greek translation.'}</p>
-        {data.kind === 'greek' && defaultTextPreference.nt.every(id => data.readings[id]?.words.length) &&
+        {data.kind === 'greek' && defaultTextPreference.nt.every(id => data.readings[id]?.words.length && !data.readings[id]?.orderStatus) &&
           !compareGreekReadings(data.ref.verse, data.readings) && <p className="text-xs text-muted">The three bundled readings have the same sequence of Greek word forms here.</p>}
         {data.kind === 'greek' ? <GreekVerseReadings readings={data.readings} chapter={data.ref.chapter} verse={data.ref.verse} /> : <OtReadings value={data} />}
       </>}

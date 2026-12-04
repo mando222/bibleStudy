@@ -6,6 +6,7 @@ import { compareGreekReadings, type ApparatusWord, type GreekReadings, type Maso
   type OriginalVerseReadings, type StudyRef, type SweteReading, type VerseVariant } from '../../shared/apparatus'
 import type { NtText } from '../../shared/textPreference'
 import type { VerseRef } from '../../shared/types'
+import { greekNtEditions } from './search'
 
 // Older bundled databases have the same original words but lack native numbering or witness codes.
 function originalColumns(db: DatabaseSync) {
@@ -83,6 +84,12 @@ export function readOriginalVerse(db: DatabaseSync, request: VerseRef): Original
       request.translation.startsWith('imp_') || !db.prepare(
         'SELECT 1 FROM translations WHERE id=? UNION ALL SELECT 1 FROM editions WHERE id=? LIMIT 1'
       ).get(request.translation, request.translation)) return { kind: 'unmapped' }
+  // Native addresses can look valid in another edition even when this edition omits
+  // the verse or the whole book. Check the selected edition before mapping it.
+  const source = greekNtEditions.has(request.translation)
+    ? 'original_tokens WHERE edition=?' : 'verses WHERE translation_id=?'
+  if (!db.prepare(`SELECT 1 FROM ${source} AND book_id=? AND chapter=? AND verse=? LIMIT 1`)
+    .get(request.translation, request.book, request.chapter, request.verse)) return { kind: 'unavailable' }
   const address = { book: request.book, chapter: request.chapter, verse: request.verse }
   const ref = mapPassage(address, request.translation, 'KJV')
   if (!ref && request.translation === 'LXX' && BOOK_BY_ID[address.book].testament === 'OT') {

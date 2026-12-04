@@ -58,6 +58,7 @@ export interface SourceWord {
   citation?: string
   uniqueForm?: boolean
   preservePreset?: boolean // reviewed term boundaries retained from an earlier alignment
+  closingPunctuation?: string // publisher-confirmed punctuation following the aligned English
   language: 'Hebrew' | 'Aramaic' | 'Greek'
   rowId: string // publisher's Heb Sort or Greek Sort, including fractional IDs
   book: string
@@ -470,7 +471,8 @@ export interface MapRegion {
 // ---- Cross-references (feat 6): Treasury of Scripture Knowledge ----
 export interface CrossRef {
   ref: string // "Book.ch.v" of the start verse
-  toVerseEnd: number | null // for a ranged target (Book.ch.vStart–vEnd), else null
+  toVerseEnd: number | null // retained for existing consumers
+  end: { book: string; chapter: number; verse: number; available: boolean } | null
   votes: number
 }
 

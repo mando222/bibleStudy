@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { restoredVerseSegments } from '../src/shared/sourceWords'
+import { hasUnverifiedApostrophe, locateEnglishTerm, restoredVerseSegments } from '../src/shared/sourceWords'
 import { literaryGroups } from '../src/shared/literaryLayout'
 import type { ChapterRef, SourceWord, Verse, VerseToken } from '../src/shared/types'
 
@@ -20,6 +20,19 @@ const display = (v: Verse, terms = {}, where = ref) =>
   restoredVerseSegments(v, where, true, terms).map(s => s.display).join('')
 
 describe('verified word restoration', () => {
+  it('keeps opening marks outside a complete single-word preset and preserves multiword common nouns', () => {
+    expect(locateEnglishTerm('H430', '“‘God')).toEqual({ before: '“‘', term: 'God', after: '' })
+    expect(locateEnglishTerm('H2617', '“loving devotion')).toEqual({ before: '', term: '“loving devotion', after: '' })
+    expect(locateEnglishTerm('H802', '‘my wife')).toEqual({ before: '', term: '‘my wife', after: '' })
+  })
+
+  it('requires matching publisher punctuation before accepting a trailing apostrophe as a quotation', () => {
+    expect(hasUnverifiedApostrophe('’? ', '’?')).toBe(false)
+    expect(hasUnverifiedApostrophe('’ ', '’?')).toBe(true)
+    expect(hasUnverifiedApostrophe('’ ')).toBe(true)
+    expect(hasUnverifiedApostrophe('’s ', '’s')).toBe(true)
+  })
+
   it('shows a fixed consonantal rendering and preserves the full published wording for quotations', () => {
     const v = verse([word(0, 'The LORD', ' ', 'H3068', source), word(1, 'is my shepherd', '.')])
     const spans = restoredVerseSegments(v, ref, true)

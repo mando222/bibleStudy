@@ -43,7 +43,7 @@ export const APP_GUIDE: GuideSection[] = [
   {
     title: "Read poetry and compare passage layouts",
     keywords: "reading display literary layout poetry indentation paragraph heading superscription speakers quotation structured genealogy letter compare layout",
-    body: "Open Reading display above the translation columns. Literary layout, Speaker guides, and Structured passages are independent switches. Apply them to all translations or choose a particular edition to override the defaults. With two or more columns open, choose Compare layout for a passage. Psalm 23 is a useful example: the BSB and KJV record different line layouts. A missing layout is left plain. Acts 15 includes reviewed speaker notes and a letter outline."
+    body: "Open Reading display above the translation columns. Literary layout, Speaker & quotation notes, and Structured passages are independent switches. Apply them to all translations or choose a particular edition to override the defaults. With two or more columns open, choose Compare layout for a passage. Psalm 23 is a useful example: the BSB and KJV record different line layouts. A missing layout is left plain. Acts 15 includes reviewed speaker notes and a letter outline."
   },
   {
     title: "Map a passage or person",

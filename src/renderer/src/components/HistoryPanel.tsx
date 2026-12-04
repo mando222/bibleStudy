@@ -22,19 +22,36 @@ export default function HistoryPanel(): JSX.Element {
   const [bookmarks, setBookmarks] = useState<Bookmark[]>([])
   const [name, setName] = useState('')
   const ref = useRef<HTMLDivElement | null>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const request = useRef(0)
+  const [loading, setLoading] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [loadError, setLoadError] = useState('')
+  const [actionError, setActionError] = useState('')
 
   const bookName = (id: string): string => BOOK_BY_ID[id]?.name ?? id
   const titleFor = (b: string, c: number, v: number | null, id: string) =>
     `${bookName(b)} ${c}${v != null ? ':' + v : ''}${id === 'LXX' ? ' (LXX)' : ''}`
 
-  const refresh = (): void => {
-    window.api.listHistory(30).then(setHistory).catch(() => setHistory([]))
-    window.api.listBookmarks().then(setBookmarks).catch(() => setBookmarks([]))
+  const refresh = async (): Promise<void> => {
+    const version = ++request.current
+    setLoading(true)
+    setLoadError('')
+    const [recent, saved] = await Promise.allSettled([window.api.listHistory(30), window.api.listBookmarks()])
+    if (version !== request.current) return
+    if (recent.status === 'fulfilled') setHistory(recent.value)
+    if (saved.status === 'fulfilled') setBookmarks(saved.value)
+    const missing = []
+    if (recent.status === 'rejected') missing.push('history')
+    if (saved.status === 'rejected') missing.push('bookmarks')
+    if (missing.length) setLoadError('Could not load ' + missing.join(' and ') + '.')
+    setLoading(false)
   }
 
   useEffect(() => {
     if (open) {
-      refresh()
+      setActionError('')
+      void refresh()
       const state = useAppStore.getState()
       const saved = readPosition()
       const column = saved && [...document.querySelectorAll<HTMLElement>('[data-reader-scroll], [data-interlinear-reader]')]
@@ -47,6 +64,7 @@ export default function HistoryPanel(): JSX.Element {
       const ref = current ?? { book, chapter, verse: activeVerse, translation: edition }
       setName(titleFor(ref.book, ref.chapter, ref.verse, ref.translation))
     }
+    return () => { request.current++ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -60,15 +78,23 @@ export default function HistoryPanel(): JSX.Element {
     return () => document.removeEventListener('mousedown', onDown)
   }, [open])
 
-  const addBookmark = async (): Promise<void> => {
+  const changeBookmark = async (action: () => Promise<unknown>, error: string): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setActionError('')
+    try {
+      await action()
+      await refresh()
+    } catch {
+      setActionError(error)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const addBookmark = (): void => {
     if (!canonical) return
     const nm = name.trim() || titleFor(spot?.book ?? book, spot?.chapter ?? chapter, spot?.verse ?? activeVerse, spot?.translation ?? edition)
-    await window.api.addBookmark({ name: nm, ...canonical, verse: 'verse' in canonical ? Number(canonical.verse) : 1 })
-    refresh()
-  }
-  const removeBookmark = async (id: number): Promise<void> => {
-    await window.api.deleteBookmark(id)
-    refresh()
+    void changeBookmark(() => window.api.addBookmark({ name: nm, ...canonical, verse: 'verse' in canonical ? Number(canonical.verse) : 1 }), 'Could not save the bookmark.')
   }
   const go = (b: string, c: number, v: number | null): void => {
     goToVerse(b, c, v ?? 1)
@@ -76,8 +102,20 @@ export default function HistoryPanel(): JSX.Element {
   }
 
   return (
-    <div className="relative" ref={ref}>
+    <div className="relative" ref={ref}
+      onBlur={event => {
+        if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+      }}
+      onKeyDown={event => {
+        if (open && event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          setOpen(false)
+          trigger.current?.focus()
+        }
+      }}>
       <button
+        ref={trigger} aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className="p-2 rounded-md hover:bg-elevated text-muted"
         title="History & bookmarks"
@@ -86,22 +124,26 @@ export default function HistoryPanel(): JSX.Element {
       </button>
       {open && (
         <div className="absolute right-0 top-full mt-1 w-72 max-h-[70vh] overflow-y-auto rounded-lg border border-line bg-panel shadow-2xl z-50 p-2 text-sm">
-          <div className="flex gap-1.5 mb-2">
+          <form className="flex gap-1.5 mb-2" onSubmit={event => { event.preventDefault(); addBookmark() }}>
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Bookmark name"
+              aria-label="Bookmark name" placeholder="Bookmark name"
               className="flex-1 min-w-0 bg-elevated border border-line rounded-md px-2 py-1 text-xs text-ink outline-none focus:border-accent"
             />
             <button
-              disabled={!canonical}
+              disabled={!canonical || busy}
               title={canonical ? undefined : 'No verified equivalent for this bookmark'}
-              onClick={addBookmark}
+              type="submit"
               className="px-2 py-1 rounded-md bg-accent text-white text-xs hover:opacity-90 whitespace-nowrap"
             >
               Bookmark
             </button>
-          </div>
+          </form>
+          {actionError && <p role="alert" className="text-xs px-1 mb-2">{actionError}</p>}
+          {loadError && <p role="alert" className="text-xs px-1 mb-2">{loadError}{' '}
+            <button onClick={() => void refresh()} className="text-accent underline">Retry</button>
+          </p>}
           {!canonical && <p className="text-xs text-muted px-1 mb-2">A shared bookmark needs a verified passage reference in this edition.</p>}
 
           {bookmarks.length > 0 && (
@@ -121,8 +163,10 @@ export default function HistoryPanel(): JSX.Element {
                       </span>
                     </button>
                     <button
-                      onClick={() => removeBookmark(b.id)}
-                      className="text-[11px] text-faint hover:text-red-500 opacity-0 group-hover:opacity-100 px-1"
+                      disabled={busy}
+                      aria-label={'Remove bookmark ' + b.name}
+                      onClick={() => void changeBookmark(() => window.api.deleteBookmark(b.id), 'Could not remove the bookmark.')}
+                      className="text-[11px] text-faint hover:text-red-500 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 px-1"
                       title="Remove bookmark"
                     >
                       ✕
@@ -147,9 +191,8 @@ export default function HistoryPanel(): JSX.Element {
                 </li>
               ))}
             </ul>
-          ) : (
-            <p className="text-xs text-faint px-1 py-1">Chapters you read will appear here.</p>
-          )}
+          ) : loading ? <p role="status" className="text-xs text-faint px-1 py-1">Loading…</p> : !loadError &&
+            <p className="text-xs text-faint px-1 py-1">Chapters you read will appear here.</p>}
         </div>
       )}
     </div>

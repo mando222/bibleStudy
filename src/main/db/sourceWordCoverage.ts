@@ -1,5 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { isProtectedSourceName, isSourceForm, locateEnglishTerm, presetForm } from '../../shared/sourceWords'
+import { hasUnverifiedApostrophe, isProtectedSourceName, isSourceForm, locateEnglishTerm, presetForm } from '../../shared/sourceWords'
 import type { SourceWord, SourceWordCoverage } from '../../shared/types'
 
 /** Strip editorial separators only. Preserve the source edition's letters, accents and vowel points. */
@@ -17,13 +17,14 @@ type Span = {
   morph: string
   english: string
   trailer: string
+  closing_punctuation?: string | null
   source_edition?: string
   source_row: string
 }
 
 function canShow(span: Span): boolean {
   if (!span.text || (!span.source_edition && (!span.translit?.trim() || !/^[1-9]\d*(?:\.\d+)?$/.test(span.source_row))) ||
-      /^['’]/u.test(span.trailer) || span.strongs.startsWith('G') !== (span.language === 'Greek')) return false
+      hasUnverifiedApostrophe(span.trailer, span.closing_punctuation) || span.strongs.startsWith('G') !== (span.language === 'Greek')) return false
   const form = publisherForm(span.text, span.language)
   if (!form) return false
   const term = locateEnglishTerm(span.strongs, span.english).term
@@ -49,7 +50,8 @@ export function countSourceSpans(db: DatabaseSync, id?: string): Map<string, Map
   const counts = new Map<string, Map<Span['translation_id'], number>>()
   const packed = db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='edition_occurrences'").get() &&
     db.prepare('SELECT 1 FROM edition_occurrences LIMIT 1').get()
-  const sql = packed ? `SELECT s.translation_id,s.source_row,s.source_edition,s.language,s.strongs,s.form AS text,
+  const hasPunctuation = packed && db.prepare("SELECT 1 FROM pragma_table_info('edition_occurrences') WHERE name='closing_punctuation'").get()
+  const sql = packed ? `SELECT ${hasPunctuation ? 's.closing_punctuation,' : ''} s.translation_id,s.source_row,s.source_edition,s.language,s.strongs,s.form AS text,
       s.translit,s.morph,s.english,t.trailer FROM edition_occurrences s JOIN verse_tokens t
       ON t.translation_id=s.translation_id AND t.book_id=s.book_id AND t.chapter=s.chapter AND t.verse=s.verse
       AND t.position=s.end_position AND t.strongs=s.strongs ${id ? 'WHERE s.strongs=?' : ''}` : bsb + ' UNION ALL ' + kjv

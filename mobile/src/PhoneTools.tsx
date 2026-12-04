@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
+import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { BOOK_BY_ID } from '@shared/books'
-import { chooseColumn, readingFeatures, type ReadingFeature } from '@shared/readingDisplay'
+import { chooseColumn, readingFeatures, speakerNotesHelp, type ReadingFeature } from '@shared/readingDisplay'
 import { mapPassage } from '@shared/passageMapping'
 import { studyDataCredits } from '@shared/dataCredits'
 import { readingEdition, useAppStore } from '@/store/useAppStore'
@@ -15,6 +15,7 @@ import { Study } from './study'
 import { ChevronRight } from '@/components/icons'
 import DeleteVerseNote from '@/components/DeleteVerseNote'
 import NoteDraftReview from '@/components/NoteDraftReview'
+import PreferenceToggle from '@/components/PreferenceToggle'
 import { draftNeedsReview, readNoteDraft, type NoteDraft } from '@/lib/noteDraft'
 
 export type Icon = ComponentType<SVGProps<SVGSVGElement>>
@@ -272,6 +273,7 @@ export function DisplaySettings({
 }) {
   const state = useAppStore(),
     [which, setWhich] = useState('')
+  const helpId = useId()
   return (
     <div className="phone-form">
       <label className="setting-row">
@@ -285,13 +287,15 @@ export function DisplaySettings({
         </select>
       </label>
       <ThemeSelect className="setting-row" />
+      <h3 className="section-label">Word tools · all translations</h3>
       <label className="setting-row">
         <span>Show Strong’s numbers</span>
-        <input type="checkbox" checked={state.strongsVisible} onChange={state.toggleStrongs} />
+        <PreferenceToggle checked={state.strongsVisible} onChange={state.toggleStrongs} aria-describedby={helpId + '-strongs'} />
       </label>
+      <p id={helpId + '-strongs'} className="setting-help">One switch for all translations, wherever word mappings are available.</p>
       <label className="setting-row">
         <span>Restore verified words</span>
-        <input type="checkbox" checked={state.restoreSourceWords} onChange={state.toggleSourceWords} />
+        <PreferenceToggle checked={state.restoreSourceWords} onChange={state.toggleSourceWords} />
       </label>
       <button className="link-row" onClick={chooseTerms}>
         Choose words to restore <ChevronRight />
@@ -299,9 +303,9 @@ export function DisplaySettings({
       <button className="link-row" onClick={preferred}>
         Preferred text order <ChevronRight />
       </button>
-      <h3 className="section-label">Passage display</h3>
+      <h3 className="section-label">Layout & study guides</h3>
       <label className="setting-row">
-        Apply to
+        Layout settings for
         <select value={which} onChange={(e) => setWhich(e.target.value)}>
           <option value="">All translations</option>
           {state.translations.map((t) => (
@@ -312,10 +316,13 @@ export function DisplaySettings({
         </select>
       </label>
       {(Object.keys(readingFeatures) as ReadingFeature[]).map((f) => (
-        <label key={f} className="setting-row">
-          <span>{readingFeatures[f]}</span>
+        <div key={f} className="reading-feature">
+        <label className="setting-row">
+          <span className="setting-label">{readingFeatures[f]}</span>
           {which ? (
             <select
+              aria-label={readingFeatures[f]}
+              aria-describedby={f === 'speakers' ? helpId + '-speakers' : undefined}
               value={
                 state.displayOverrides[which]?.[f] == null
                   ? 'inherit'
@@ -334,13 +341,16 @@ export function DisplaySettings({
               <option value="false">Off</option>
             </select>
           ) : (
-            <input
-              type="checkbox"
+            <PreferenceToggle
               checked={state.displayDefaults[f]}
               onChange={(e) => state.setDisplayDefault(f, e.target.checked)}
+              aria-label={readingFeatures[f]}
+              aria-describedby={f === 'speakers' ? helpId + '-speakers' : undefined}
             />
           )}
         </label>
+        {f === 'speakers' && <p id={helpId + '-speakers'} className="setting-help">{speakerNotesHelp}</p>}
+        </div>
       ))}
     </div>
   )
@@ -534,9 +544,13 @@ export function VerseActions({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [loaded, setLoaded] = useState(false)
+  const [readError, setReadError] = useState(''),
+    [readAttempt, setReadAttempt] = useState(0)
   const ref = { translation, book, chapter, verse }
   useEffect(() => {
     let active = true
+    setLoaded(false)
+    setReadError('')
     Promise.all([
       canonical
         ? window.api.listNotes({ book: canonical.book, chapter: canonical.chapter })
@@ -552,12 +566,12 @@ export function VerseActions({
         setLoaded(true)
       })
       .catch((e) => {
-        if (active) setMessage(String(e))
+        if (active) setReadError(e instanceof Error ? e.message : String(e))
       })
     return () => {
       active = false
     }
-  }, [translation, book, chapter, verse])
+  }, [translation, book, chapter, verse, readAttempt])
   async function run(fn: () => Promise<void>, success: string) {
     setBusy(true)
     setMessage('')
@@ -597,6 +611,10 @@ export function VerseActions({
         </button>
       </div>
       <h3 className="section-label">Highlight</h3>
+      {readError && <div role="alert" className="status">
+        Could not load saved notes and highlights. {readError}
+        <button type="button" className="link-row" onClick={() => setReadAttempt(n => n + 1)}>Try again</button>
+      </div>}
       <div className="swatches">
         {HIGHLIGHT_COLORS.map((c) => (
           <button

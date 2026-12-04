@@ -1,6 +1,22 @@
 # Usability and study-flow audit
 
-November 13, 2026 · Android 0.2.0 and desktop 0.4.2
+## November 21, 2026 · Mac and Pixel 8a
+
+| Workflow | Reproduction and verified result |
+| --- | --- |
+| Read across short chapters | In the previously installed Mac app, scrolling from Psalm 116 to the end of the column could return the reader to Psalm 116. The packaged update scrolled through Psalms 116, 117 and 118 in both directions. The next Psalm now follows the two verses of Psalm 117 in the available space. |
+| Follow a citation | From Genesis 14:18 on the Pixel, the Hebrews 6:20–7:3 link marked all four cited verses. In the rebuilt library, 655 ranges extend beyond their starting chapter. Cross-book citations offer a link to each available endpoint. Acts 24:25 exposes all 97 references through Show more. |
+| Compare source texts | BSB Matthew 17:21 and Tyndale Genesis 1:1 report that the selected edition lacks the passage. A claim of identical Greek word order requires verified order for every compared reading. |
+| Return to a phone study | With John 3:16–18 selected, open Romans 8:1 and press hardware Back. The Pixel restored all three selected verses. Back from James’s speaker note closed the note and kept Acts 15 open. |
+| Use landscape controls | The Pixel’s three-button navigation bar covered part of Clear range. In the installed fix the Android bar occupies its own 126 physical pixels on the right, and the entire action fits in the reading area. An emulator also verified gesture navigation. |
+| Navigate desktop study tools | In an isolated Electron profile, Interlinear opened the reader from another workspace. Assistant and Notebook accepted keyboard focus and returned it on Escape. In History & bookmarks, Enter saved a bookmark and Escape closed the panel. |
+| Inspect and copy a restored verse | In BSB 1 John 2:1, hovering ἁμάρτητε showed “you will not sin” and hovering ἁμάρτῃ showed “does sin.” Copying the rendered verse produced its complete published BSB wording and punctuation. |
+
+The packaged Mac app passed its startup checks. The full Vitest run passed 452 tests. Both installed builds use the same offline SQLite library. A row-by-row comparison with the previously installed Mac library found identical text in all 281,240 published verses. All 58,528 layout records, 1,187,523 original-language token records and 412,907 verified occurrence links also matched.
+
+On an Android emulator, upgrading between two local 0.6.4 builds replaced the bundled library and retained a saved verse note. All four installed-app checks passed, including restored-word tooltips, copying the published wording, original-script search and text sizing.
+
+## November 13, 2026 · Android 0.2.0 and desktop 0.4.2
 
 The first fixes should protect the wording and references a reader takes away. The interlinear can put the wrong English phrase under a Greek verb. The desktop importer can silently remove letters. Notes can disappear from a chapter’s study panel or be attached to the wrong passage. On the phone, the biggest everyday improvement would be returning readers to the exact search, word map, or tool they just left.
 

@@ -42,7 +42,7 @@ export default function CrossRefsPanel(): JSX.Element {
       <div className="mt-10 flex flex-col items-center text-center text-muted">
         <LinkIcon className="w-8 h-8 text-faint mb-3" />
         <p className="text-sm max-w-[16rem] leading-relaxed">
-          Click a verse number in the text to see related passages (Treasury of Scripture Knowledge).
+          Select a verse in the reader to see related passages from OpenBible.info.
         </p>
       </div>
     )
@@ -53,7 +53,8 @@ export default function CrossRefsPanel(): JSX.Element {
   return (
     <div className="space-y-2">
       <div className="text-[11px] uppercase tracking-wider text-faint">
-        Cross-references · {bookName} {chapter}:{verse}{edition === 'LXX' ? ` (LXX) · ${BOOK_BY_ID[canonical.book]?.name ?? canonical.book} ${canonical.chapter}:${canonical.verse} (English)` : ''}
+        Cross-references · {bookName} {chapter}:{verse} ({edition})
+        {(canonical.chapter !== chapter || canonical.verse !== verse) && ` · ${BOOK_BY_ID[canonical.book]?.name ?? canonical.book} ${canonical.chapter}:${canonical.verse} (KJV)`}
       </div>
       {error ? (
         <div role="alert">
@@ -63,7 +64,10 @@ export default function CrossRefsPanel(): JSX.Element {
       ) : refs == null ? (
         <p role="status" className="text-sm text-faint">Loading cross-references…</p>
       ) : refs.length ? (
-        <VerseRefs refs={refs.map((r) => r.ref)} groupByBook />
+        <>
+          <p className="text-xs text-muted">References use KJV numbering.</p>
+          <VerseRefs refs={refs} groupByBook limit={60} />
+        </>
       ) : (
         <p className="text-sm text-faint">
           No cross-references for this verse.

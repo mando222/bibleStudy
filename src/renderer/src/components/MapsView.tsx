@@ -7,6 +7,7 @@ import { useAppStore } from '@/store/useAppStore'
 import { useStudyQuery } from '@/hooks/useStudyQuery'
 import AtlasCanvas from './AtlasCanvas'
 import VerseRefs from './VerseRefs'
+import PreferenceToggle from './PreferenceToggle'
 
 const emptyPlaces: PlaceItem[] = []
 const emptyStops: PersonMapStop[] = []
@@ -197,11 +198,11 @@ export default function MapsView(): JSX.Element {
           <select aria-label="Filter by place type" className={field} value={ftype} onChange={e => { setFtype(e.target.value); setPageSize(80) }}>
             <option value="">All types</option>{types.map(t => <option key={t}>{t}</option>)}
           </select>
-          <label className="flex items-center gap-2 text-xs text-muted"><input type="checkbox" checked={showAreas} onChange={e => setShowAreas(e.target.checked)} />Show regions and rivers on map</label>
+          <label className="flex items-center gap-2 text-xs text-muted"><PreferenceToggle checked={showAreas} onChange={e => setShowAreas(e.target.checked)} />Show regions and rivers on map</label>
           <p className="text-xs text-faint">{filtered.length} {filtered.length === 1 ? 'place' : 'places'}</p>
         </>}
         {segments.length > 0 && <label className="flex items-start gap-2 text-xs text-muted">
-          <input type="checkbox" checked={connect} onChange={e => setConnect(e.target.checked)} />Sequence only; road unknown.</label>}
+          <PreferenceToggle checked={connect} onChange={e => setConnect(e.target.checked)} />Sequence only; road unknown.</label>}
       </div>
       {personPicker ? <PersonSearch onPerson={id => { showPeople(false); showDirectory(false); openPerson(id) }} /> :
         <div className="flex-1 overflow-y-auto">
@@ -248,7 +249,7 @@ export default function MapsView(): JSX.Element {
     <main className="flex-1 min-w-0 flex flex-col">
       <AtlasCanvas places={visible} focus={focus} overview={target ? scoped : null} selected={selected} onSelect={select} stops={stops} segments={connect ? segments : []} regions={activeRegions} />
       <div className="border-t border-line px-3 py-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-        <label className="flex items-center gap-2"><input type="checkbox" checked={showRegions} onChange={e => setShowRegions(e.target.checked)} />Kingdom boundaries</label>
+        <label className="flex items-center gap-2"><PreferenceToggle checked={showRegions} onChange={e => setShowRegions(e.target.checked)} />Kingdom boundaries</label>
         {showRegions && <>
           <input aria-label="Year for kingdom boundaries" type="range" min={-2100} max={134} step={1} value={sliderFromYear(year)} onChange={e => setYear(yearFromSlider(Number(e.target.value)))} />
           <span>{year < 0 ? -year + ' BC' : year + ' AD'}</span>

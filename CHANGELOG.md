@@ -16,6 +16,23 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 _Nothing yet._
 
+## [0.6.5] - 2026-12-04
+
+### Changed
+
+- Android on/off preferences now use larger switches for reading display, Strong’s numbers, word restoration, atlas options, passage order, and update checks. Grouped selections and three-way translation overrides keep their distinct controls.
+- Strong’s numbers are clearly labeled as a single global preference across translations. The translation-specific selector is labeled for layout settings.
+- Speaker guides is now **Speaker & quotation notes**, with an explanation of the ❝ markers, their sources, and selective coverage.
+
+### Fixed
+
+- Word restoration now recognizes verified BSB words inside quotations, including the divine name in Hosea 4:15, “God” in Genesis 4:25, and ‘Lord’ in Matthew 22:43. Copying keeps the wording and punctuation printed by the edition.
+- Reading through short chapters now brings the following text into view. You can scroll from Psalm 116 through Psalm 117 into Psalm 118 and back while the chapter reference follows.
+- Cross-references retain the cited end of a passage. Long lists now let you show every reference. Source comparison also identifies verses that the selected edition omits.
+- On Android, Back restores the selected passage range and dismisses open speaker notes. A failed annotation load offers a retry and protects existing notes and highlights.
+- Android keeps reader controls inside the space available beside the system navigation bar in landscape. Rebuilding the APK after a scripture database change also reclaims the space occupied by the previous database.
+- On desktop, Interlinear opens the reader from other workspaces. Assistant, Notebook, and History & bookmarks support keyboard dismissal and return focus to their opening controls.
+
 ## [0.6.4] - 2026-11-17
 
 ### Changed
