@@ -134,7 +134,8 @@ permission.
 
 **Search by meaning.** If the server also has an embedding model, such as
 `nomic-embed-text`, choose it under the gear and build the index from the
-Documents panel. Without one, the assistant searches by keywords.
+Documents panel. You can do without one: when a question names no passage, the
+assistant asks your server where to look and also searches by keywords.
 
 **Coming from 0.7.0 or earlier?** The app used to download its own models. They
 are no longer used, and the gear shows a button to delete them and free the space.

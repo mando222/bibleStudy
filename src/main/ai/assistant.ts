@@ -1,11 +1,12 @@
-import { bibleDb, retrieveByKeywords } from '../db/bible'
-import { getImportedPassage } from '../db/user'
+import { bibleDb, listTranslations, retrieveByKeywords } from '../db/bible'
+import { getImportedPassage, listImported } from '../db/user'
 import { readPassage } from '../db/passage'
 import { citationLabel, namedPassages, type ScripturePassage } from '../../shared/refs'
 import { BOOK_BY_ID } from '../../shared/books'
 import { chatTurn, embed } from './provider'
 import { retrieveDocs } from './documents'
 import { retrieveGuide } from './appGuide'
+import { inEdition, planLookup } from './lookup'
 import { hasBibleIndex, searchBible } from './vectors'
 import { buildSystemPrompt } from './prompts'
 import type { ChatMessage, ChatCitation } from '../../shared/types'
@@ -36,22 +37,26 @@ const citeKey = (c: ChatCitation): string =>
 
 /**
  * Hybrid Bible retrieval: keyword (FTS) always; semantic (embeddings) when the index exists.
- * The two ranked lists are merged with reciprocal-rank fusion so the best of each rises. Pass a
- * precomputed query vector to avoid embedding the question a second time.
+ * The ranked lists are merged with reciprocal-rank fusion so the best of each rises. Pass a
+ * precomputed query vector to avoid embedding the question a second time, and any words the
+ * translation is likely to use where the question says something else.
  */
 export async function retrieveBible(
   question: string,
   translation: string,
-  qvec?: number[]
+  qvec?: number[],
+  otherWords: string[] = []
 ): Promise<ChatCitation[]> {
-  const fts: ChatCitation[] = retrieveByKeywords(translation, keywords(question), 8).map((h) => ({
-    translation,
-    book: h.book,
-    bookName: h.bookName,
-    chapter: h.chapter,
-    verse: h.verse,
-    text: h.snippet
-  }))
+  const [fts, others] = [keywords(question), otherWords].map((words): ChatCitation[] =>
+    retrieveByKeywords(translation, words, 8).map((h) => ({
+      translation,
+      book: h.book,
+      bookName: h.bookName,
+      chapter: h.chapter,
+      verse: h.verse,
+      text: h.snippet
+    }))
+  )
   let sem: ChatCitation[] = []
   try {
     if (qvec && hasBibleIndex(translation)) {
@@ -67,7 +72,7 @@ export async function retrieveBible(
   } catch {
     /* semantic retrieval unavailable */
   }
-  return fuse([sem, fts]).slice(0, 10)
+  return fuse([sem, others, fts]).slice(0, 10)
 }
 
 /** Reciprocal-rank fusion of several ranked citation lists (dedup by verse/doc key). */
@@ -87,8 +92,7 @@ function fuse(lists: ChatCitation[][], k = 60): ChatCitation[] {
 }
 
 /** Dedup + budget the assembled context so it can't overflow the model's window. */
-function assembleContext(cites: ChatCitation[], maxChars = 6000): ChatCitation[] {
-  const seen = new Set<string>()
+function assembleContext(cites: ChatCitation[], maxChars = 6000, seen = new Set<string>()): ChatCitation[] {
   const out: ChatCitation[] = []
   let used = 0
   for (const c of cites) {
@@ -106,6 +110,11 @@ function passageInEdition(translation: string, ref: ScripturePassage): ChatCitat
   if (translation.startsWith('imp_')) return getImportedPassage(translation, ref)
   const db = bibleDb()
   return db ? readPassage(db, 'verses', translation, ref) : []
+}
+
+function editionName(translation: string): string {
+  const known = translation.startsWith('imp_') ? listImported() : listTranslations()
+  return known.find((t) => t.id === translation)?.name ?? translation
 }
 
 // Older saved turns could contain a custom display word under a Bible reference.
@@ -138,27 +147,8 @@ export async function* answer(
       ? messages[messages.length - 1].content
       : ([...messages].reverse().find((m) => m.role === 'user')?.content ?? '')
 
-  // Embed the question once and reuse it for both document and Scripture retrieval.
-  let qvec: number[] | undefined
-  if (lastUser) {
-    try {
-      qvec = (await embed([lastUser], 'query', signal))[0]
-    } catch {
-      qvec = undefined
-    }
-  }
-
   // App-guide sections when the question is about using the app; user documents; Scripture.
   const guideCites: ChatCitation[] = (lastUser ? retrieveGuide(lastUser) : []).map((h) => ({
-    book: '',
-    bookName: h.source,
-    chapter: 0,
-    verse: 0,
-    text: h.text,
-    source: h.source
-  }))
-  const docHits = lastUser ? retrieveDocs(keywords(lastUser), qvec) : []
-  const docCites: ChatCitation[] = docHits.map((h) => ({
     book: '',
     bookName: h.source,
     chapter: 0,
@@ -180,10 +170,44 @@ export async function* answer(
   // Missing verses in a partial edition stay missing; ranked hits must not impersonate them.
   const passages = grounding ? explicit.map(ref => passageInEdition(grounding.translation, ref)) : []
   const referenced = passages.flat()
-  const bibleCites = grounding && lastUser && !explicit.length
-    ? await retrieveBible(lastUser, grounding.translation, qvec) : []
   const selections = extraContext.flatMap(item => publishedSelection(item, grounding?.translation))
-  const citations = assembleContext([...referenced, ...selections, ...guideCites, ...docCites, ...bibleCites])
+  // Embed the question once and reuse it for both document and Scripture retrieval. A question that
+  // names no passage also needs somewhere to look.
+  const search = grounding && lastUser && !explicit.length ? grounding.translation : null
+  const [qvec, lookup] = await Promise.all([
+    lastUser ? embed([lastUser], 'query', signal).then((v) => v[0], () => undefined) : undefined,
+    search
+      ? planLookup(lastUser, priorTurns, [
+          `Translation: ${editionName(search)}`,
+          activeContext?.trim() ?? '',
+          selections.length ? `Selected text: ${selections.slice(0, 3).map(c => `${citationLabel(c)} ${c.text}`).join(' ').slice(0, 600)}` : ''
+        ], signal)
+      : { passages: [], words: [], notBible: false }
+  ])
+  const docCites: ChatCitation[] = (lastUser ? retrieveDocs(keywords(lastUser), qvec) : []).map((h) => ({
+    book: '',
+    bookName: h.source,
+    chapter: 0,
+    verse: 0,
+    text: h.text,
+    source: h.source
+  }))
+  const used = new Set<string>()
+  const attached = assembleContext([...referenced, ...selections, ...guideCites, ...docCites], 6000, used)
+  // Long documents must not crowd out Scripture, nor one long passage the others.
+  const room = Math.max(3000, 6000 - attached.reduce((sum, c) => sum + c.text.length, 0))
+  const found = search
+    ? lookup.passages
+        .map(ref => inEdition(ref, search))
+        .flatMap(ref => ref ? [passageInEdition(search, ref)] : [])
+        .filter(rows => rows.length)
+    : []
+  // Chance word matches only distract from help with the app or the reader's own documents.
+  const elsewhere = lookup.notBible && guideCites.length + docCites.length > 0
+  const bibleCites = search && !elsewhere ? await retrieveBible(lastUser, search, qvec, lookup.words) : []
+  const citations = [...attached, ...assembleContext(
+    [...found.flatMap(rows => assembleContext(rows, room / found.length)), ...bibleCites], room, used
+  )]
   yield { citations }
 
   const blocks: string[] = []

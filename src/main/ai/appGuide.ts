@@ -135,9 +135,11 @@ export const APP_GUIDE: GuideSection[] = [
 ]
 
 const STOP = new Set(
-  'the a an of to in on at and or but is are was how do i my me you your what where when who can could show turn see get use using with for it this that'.split(
-    ' '
-  )
+  (
+    'the a an of to in on at and or but is are was how do i my me you your what where when who can could show turn see get use using with for it this that ' +
+    // Common in questions about the Bible itself.
+    'bible scripture say says said tell does did about cite verses why give mean means explain'
+  ).split(' ')
 )
 
 function terms(q: string): string[] {

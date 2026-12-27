@@ -21,6 +21,8 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 ### Changed
 
+- **The assistant finds verses by topic, and follows your conversation.** Ask what the Bible says about worry and it looks up Matthew 6 and Philippians 4, even though the King James never uses that word. Ask “why did he weep?” next and it returns to the passage you were discussing. For questions that name no passage, it first asks your AI server where to look, then reads those verses in your translation. Answers to these questions start a little later.
+- Bold and italic text, headings and lists in the assistant’s replies now look like that instead of showing asterisks. Verses listed under a reply are grouped by passage.
 - **The app no longer includes or downloads an AI model.** If you used the built-in assistant, connect a server to keep using it. If yours ran on Ollama, it stays connected. If you built the search-by-meaning index, rebuild it once for the new server.
 - The assistant contacts its server only when you open it or ask something, not when the app starts.
 - The credits now say that the two Greek New Testaments used to check word order are in the public domain.

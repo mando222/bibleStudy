@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ChatDrawer from '../src/renderer/src/components/ChatDrawer'
+import { readMarkup } from '../src/renderer/src/lib/replyMarkup'
 import { useAppStore } from '../src/renderer/src/store/useAppStore'
 import type { AiStatus } from '../src/shared/types'
 
@@ -105,4 +106,24 @@ it('deletes the old downloaded models only after a second confirmation', async (
   await act(async () => button('Delete').click())
   expect(removeOldModels).toHaveBeenCalledTimes(1)
   expect(host.textContent).not.toContain('7.6 GB')
+})
+it('shows emphasis and lists instead of asterisks, with working verse links and grouped sources', async () => {
+  const verse = (n: number) => ({ translation: 'KJV', book: 'John', bookName: 'John', chapter: 1, verse: n, text: `verse ${n}` })
+  useAppStore.setState({ chatMessages: [{
+    role: 'assistant', citations: [verse(1), verse(2), verse(3), { ...verse(14) }],
+    content: '## In short\n**1. The *Word* (John 1:1–3).** He was\n* with God\n- and *was God*\n2 * 3 * 4 stays'
+  }] })
+  await act(async () => root.render(createElement(ChatDrawer)))
+  const reply = host.querySelector('.justify-start')!
+  expect(reply.textContent).toContain('In short\n1. The Word (John 1:1–3). He was\n• with God\n• and was God\n2 * 3 * 4 stays')
+  expect([...reply.querySelectorAll('strong')].map(e => e.textContent).join('')).toBe('In short1. The Word (John 1:1–3).')
+  expect([...reply.querySelectorAll('em')].map(e => e.textContent)).toEqual(['Word', 'was God'])
+  expect([...reply.querySelectorAll('strong button, strong a')].map(e => e.textContent)).toEqual(['John 1:1'])
+  expect(button('John 1:1–3')).toBeDefined()
+  expect(button('John 1:14')).toBeDefined()
+})
+it('never shows half-arrived bold markers', () => {
+  expect(['**', '**The W', '**The ', '**The Word**', 'He **'].map(part => readMarkup(part).text)).toEqual(['', 'The W', 'The', 'The Word', 'He '])
+  expect(readMarkup('***both***')).toEqual({ text: 'both', marks: [
+    { start: 0, end: 4, style: 'italic' }, { start: 0, end: 4, style: 'bold' }] })
 })

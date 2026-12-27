@@ -9,8 +9,11 @@ a release). No code changes are needed.
   Scripture/documents). Appended after `identity.md`.
 - `general.md` — extra rules for **General mode** (the "Ground answers in Scripture" toggle is
   off: answer from the model's own knowledge). Appended after `identity.md`.
+- `lookup.md` — a separate request, sent before the answer in Grounded mode when a question names no
+  passage. It asks the model where to look; the app then reads those verses from the reader's own
+  translation. Keep its `Passages:` and `Words:` lines, which `lookup.ts` reads.
 
-The final system prompt is `identity.md` + (the active mode's file). These files are loaded
+The assistant's system prompt is `identity.md` + (the active mode's file). These files are loaded
 verbatim, so **do not add comments or notes inside them** — anything you write becomes part of the
 prompt sent to the model. Keep guidance here in `README.md` instead (this file is *not* loaded).
 

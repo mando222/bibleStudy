@@ -4,7 +4,7 @@ import type { AiDoc, AiIndexStatus, AiStatus, ChatCitation } from '@shared/types
 import { useAppStore, type ChatMsg as Msg } from '@/store/useAppStore'
 import { mapPassage, mapChapter } from '@shared/passageMapping'
 import { BOOK_BY_ID } from '@shared/books'
-import { citationLabel } from '@shared/refs'
+import { citationLabel, joinCitations } from '@shared/refs'
 import { SparkleIcon, SendIcon, FileIcon, SettingsIcon } from './icons'
 import AiServerSettings from './AiServerSettings'
 import LinkedScripture from './LinkedScripture'
@@ -503,7 +503,7 @@ function Bubble({
         </div>
         {m.citations && m.citations.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-1.5">
-            {m.citations.slice(0, 8).map((c, i) => (
+            {joinCitations(m.citations).slice(0, 8).map((c, i) => (
               <button
                 key={i}
                 onClick={() => openCitation(c)}

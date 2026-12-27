@@ -8,6 +8,22 @@ export function citationLabel(citation: ChatCitation): string {
   return source ?? `${bookName} ${chapter}:${verse}${endVerse && endVerse !== verse ? `–${endVerse}` : ''}`
 }
 
+/** One source per passage or document: verses that follow each other are listed as a range. */
+export function joinCitations(citations: ChatCitation[]): ChatCitation[] {
+  const joined: ChatCitation[] = []
+  for (const c of citations) {
+    const at = joined.findIndex((o) =>
+      c.source || o.source
+        ? o.source === c.source
+        : o.translation === c.translation && o.book === c.book && o.chapter === c.chapter && (o.endVerse ?? o.verse) + 1 === c.verse
+    )
+    if (at < 0) joined.push(c)
+    else if (c.source) joined[at] = { ...joined[at], text: `${joined[at].text}\n\n${c.text}` }
+    else joined[at] = { ...joined[at], endVerse: c.endVerse ?? c.verse, text: `${joined[at].text} ${c.text}` }
+  }
+  return joined
+}
+
 export interface RefMatch {
   start: number // index into the source string
   end: number

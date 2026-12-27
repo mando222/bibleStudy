@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChatCitation } from '@shared/types'
 import { parseScriptureRefs } from '@shared/refs'
 import { useAppStore } from '@/store/useAppStore'
+import { readMarkup } from '@/lib/replyMarkup'
 import ScriptureRef from './ScriptureRef'
 
 // Strong's numbers written in prose, e.g. "G26", "(H0430)".
@@ -21,12 +22,13 @@ interface Span {
 }
 
 /**
- * Render assistant text with clickable links: scripture references navigate the reader, and
+ * Render assistant text with its emphasis and clickable links: scripture references navigate the reader, and
  * Strong's numbers / original-language (Greek·Hebrew) words open their lexicon entry in the study
  * pane. Original-language words are resolved to a Strong's number by form (getLexiconByWord), so
  * only words we can actually look up become links; everything else stays plain text.
  */
-export default function LinkedScripture({ text, citations }: { text: string; citations?: ChatCitation[] }): JSX.Element {
+export default function LinkedScripture({ text: source, citations }: { text: string; citations?: ChatCitation[] }): JSX.Element {
+  const { text, marks } = useMemo(() => readMarkup(source), [source])
   const selectStrongs = useAppStore((s) => s.selectStrongs)
   // Cache original-word → Strong's (or null) lookups across renders / streamed updates.
   const cache = useRef<Map<string, string | null>>(new Map())
@@ -103,14 +105,24 @@ export default function LinkedScripture({ text, citations }: { text: string; cit
       last = s.end
     }
 
-  if (!kept.length) return <>{text}</>
+  const styled = (key: string, at: number, content: JSX.Element | string): JSX.Element => {
+    const has = (style: string): boolean => marks.some((m) => m.style === style && m.start <= at && at < m.end)
+    const inner = has('italic') ? <em>{content}</em> : content
+    return <Fragment key={key}>{has('bold') ? <strong>{inner}</strong> : inner}</Fragment>
+  }
+  const edges = [...new Set(marks.flatMap((m) => [m.start, m.end]))].sort((a, b) => a - b)
   const nodes: JSX.Element[] = []
+  const addText = (from: number, to: number): void => {
+    const cuts = [from, ...edges.filter((e) => e > from && e < to), to]
+    for (let i = 1; i < cuts.length; i++)
+      if (cuts[i] > cuts[i - 1]) nodes.push(styled(`t${cuts[i - 1]}`, cuts[i - 1], text.slice(cuts[i - 1], cuts[i])))
+  }
   let cursor = 0
-  kept.forEach((s, i) => {
-    if (s.start > cursor) nodes.push(<Fragment key={`t${i}`}>{text.slice(cursor, s.start)}</Fragment>)
-    nodes.push(s.node(`s${i}`, text.slice(s.start, s.end)))
+  for (const s of kept) {
+    addText(cursor, s.start)
+    nodes.push(styled(`s${s.start}`, s.start, s.node('link', text.slice(s.start, s.end))))
     cursor = s.end
-  })
-  if (cursor < text.length) nodes.push(<Fragment key="tail">{text.slice(cursor)}</Fragment>)
+  }
+  addText(cursor, text.length)
   return <>{nodes}</>
 }
