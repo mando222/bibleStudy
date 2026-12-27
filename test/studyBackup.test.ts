@@ -155,6 +155,7 @@ describe('study storage', () => {
       preferredTextOrder: { nt: ['BYZ', 'TR', 'NA'], ot: ['LXX', 'MT'], masoretic: ['ketiv', 'qere'] }
     }, version: 1 })
     writeFileSync(join(profile.root, 'ai-config.json'), '{"provider":"auto"}')
+    writeFileSync(join(profile.root, 'ai-server-key'), 'encrypted key')
     const ai = aiDb()
     ai.exec(`INSERT INTO documents VALUES ('doc1','Study document',1,1,42);
       INSERT INTO chunks VALUES (1,'doc1',0,'An original user document');
@@ -170,6 +171,8 @@ describe('study storage', () => {
     expect(readFileSync(join(dest, 'Notebooks', 'Reading.md'), 'utf8')).toBe('# Reading\n\nλόγος')
     expect(readFileSync(join(dest, 'reader-state.json'), 'utf8')).toBe(state)
     expect(readFileSync(join(dest, 'ai-config.json'), 'utf8')).toBe('{"provider":"auto"}')
+    expect(existsSync(join(dest, 'ai-server-key'))).toBe(false)
+    expect(readFileSync(archive).includes('encrypted key')).toBe(false)
     const restored = new DatabaseSync(join(dest, 'user.sqlite'), { readOnly: true })
     try {
       const current = new DatabaseSync(join(profile.root, 'user.sqlite'), { readOnly: true })

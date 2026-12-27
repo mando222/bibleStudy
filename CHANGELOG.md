@@ -14,9 +14,20 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 ## [Unreleased]
 
+### Added
+
+- **Connect the assistant to your own AI server**, on desktop. Enter the address of a server on your computer or network, such as Ollama, LM Studio or llama.cpp, or of an online service with an OpenAI-compatible API, and add a key if it needs one. The app finds the models it offers. Your operating system encrypts the key, and study backups leave it out.
+- Documents you add to the assistant are now searched by their words as well as by meaning, so they work with any server.
+
 ### Changed
 
+- **The app no longer includes or downloads an AI model.** If you used the built-in assistant, connect a server to keep using it. If yours ran on Ollama, it stays connected. If you built the search-by-meaning index, rebuild it once for the new server.
+- The assistant contacts its server only when you open it or ask something, not when the app starts.
 - The credits now say that the two Greek New Testaments used to check word order are in the public domain.
+
+### Removed
+
+- The built-in AI engine. This makes the desktop downloads smaller, most of all on Windows and Linux, and removes six packages with known security warnings. The assistant’s settings offer to delete the models earlier versions downloaded, which can take up several gigabytes.
 
 ## [0.7.0] - 2026-12-27
 

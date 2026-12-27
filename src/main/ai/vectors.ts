@@ -43,16 +43,33 @@ function metaSet(key: string, value: string): void {
   aiDb().prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(key, value)
 }
 
+const hasTable = (name: string): boolean =>
+  !!aiDb().prepare('SELECT name FROM sqlite_master WHERE name=?').get(name)
+
 /** True when the stored index was built by the model we're about to query with. */
 function indexModelMatches(): boolean {
   const cur = metaGet('embed_model')
   return cur != null && cur === embedModelId()
 }
 
-/** Forget the recorded embedding identity so the next write re-initializes it (used on rebuild). */
-export function resetEmbedMeta(): void {
-  const d = aiDb()
-  d.prepare("DELETE FROM meta WHERE key IN ('dim','embed_model')").run()
+/** True when the stored vectors came from another model and can't be compared with new ones. */
+export function vectorsStale(): boolean {
+  return metaGet('embed_model') != null && !indexModelMatches()
+}
+
+/**
+ * Drop every vector so another model can start clean. One model's vectors are kept at a time, and
+ * models differ in vector length, so the tables go too. Document text stays and can be embedded again.
+ */
+export function resetVectors(): void {
+  aiDb().exec(`
+    BEGIN;
+    DROP TABLE IF EXISTS chunk_vec;
+    DROP TABLE IF EXISTS bible_vec;
+    DROP TABLE IF EXISTS bible_meta;
+    DELETE FROM meta WHERE key IN ('dim','embed_model');
+    COMMIT;
+  `)
 }
 
 function ensureVecTable(dim: number): void {
@@ -65,10 +82,10 @@ function ensureVecTable(dim: number): void {
     metaSet('embed_model', model)
   } else {
     if (Number(curDim) !== dim)
-      throw new Error(`Embedding dimension changed (${curDim} → ${dim}). Remove and re-import documents.`)
+      throw new Error('The search model’s output changed. Rebuild the index.')
     // A different model of the same dimension produces incomparable vectors — refuse silently-wrong writes.
     if (curModel && curModel !== model)
-      throw new Error(`Embedding model changed (${curModel} → ${model}). Rebuild the index and re-import documents.`)
+      throw new Error('The search model changed. Rebuild the index.')
     if (!curModel) metaSet('embed_model', model)
   }
   d.exec(`CREATE VIRTUAL TABLE IF NOT EXISTS chunk_vec USING vec0(embedding float[${dim}])`)
@@ -80,22 +97,45 @@ export function upsertDocument(id: string, name: string): void {
     .run(id, name, Date.now())
 }
 
-export function addChunks(docId: string, items: { text: string; embedding: number[] }[]): void {
-  if (!items.length) return
-  ensureVecTable(items[0].embedding.length)
+export function addChunks(docId: string, texts: string[]): void {
   const d = aiDb()
-  const insChunk = d.prepare('INSERT INTO chunks (doc_id, ordinal, text) VALUES (?,?,?)')
-  const insVec = d.prepare('INSERT INTO chunk_vec (rowid, embedding) VALUES (?, ?)')
+  const insert = d.prepare('INSERT INTO chunks (doc_id, ordinal, text) VALUES (?,?,?)')
   d.exec('BEGIN')
-  items.forEach((c, i) => {
-    const info = insChunk.run(docId, i, c.text)
-    insVec.run(BigInt(info.lastInsertRowid), JSON.stringify(c.embedding))
-  })
-  d.prepare('UPDATE documents SET chunks = ? WHERE id = ?').run(items.length, docId)
+  texts.forEach((text, i) => insert.run(docId, i, text))
+  d.prepare('UPDATE documents SET chunks = ? WHERE id = ?').run(texts.length, docId)
   d.exec('COMMIT')
 }
 
-/** KNN over ACTIVE documents' chunks. Skips (FTS-only fallback) if the index model differs. */
+export function chunksWithoutVectors(): { id: number; text: string }[] {
+  const missing = hasTable('chunk_vec') ? 'WHERE id NOT IN (SELECT rowid FROM chunk_vec)' : ''
+  return aiDb().prepare(`SELECT id, text FROM chunks ${missing} ORDER BY id`).all() as { id: number; text: string }[]
+}
+
+export function addChunkVectors(items: { id: number; embedding: number[] }[]): void {
+  if (!items.length) return
+  ensureVecTable(items[0].embedding.length)
+  const d = aiDb()
+  // A document removed while the server was working must not leave a vector behind.
+  const insert = d.prepare('INSERT INTO chunk_vec (rowid, embedding) SELECT id, ? FROM chunks WHERE id = ?')
+  d.exec('BEGIN')
+  for (const { id, embedding } of items) insert.run(JSON.stringify(embedding), id)
+  d.exec('COMMIT')
+}
+
+/** Passages of ACTIVE documents that contain at least half of the question's words, best first. */
+export function searchChunkWords(words: string[], k = 5): { text: string; source: string }[] {
+  if (!words.length) return []
+  const score = words.map(() => '(instr(lower(c.text), ?) > 0)').join(' + ')
+  return aiDb()
+    .prepare(
+      `SELECT text, source FROM (SELECT c.id, c.text AS text, d.name AS source, ${score} AS score
+         FROM chunks c JOIN documents d ON d.id = c.doc_id WHERE d.active = 1)
+       WHERE score >= ? ORDER BY score DESC, id LIMIT ?`
+    )
+    .all(...words, Math.ceil(words.length / 2), k) as { text: string; source: string }[]
+}
+
+/** KNN over ACTIVE documents' chunks. Returns nothing when another model made the vectors. */
 export function searchChunks(queryEmbedding: number[], k = 5): { text: string; source: string }[] {
   const d = aiDb()
   const hasVec = d.prepare("SELECT name FROM sqlite_master WHERE name='chunk_vec'").get()
@@ -157,22 +197,9 @@ export function bibleIndexStale(translation: string): boolean {
   return indexedCount(translation) > 0 && !indexModelMatches()
 }
 
-/** Drop a translation's semantic verse index (before rebuilding after a model change). */
-export function clearBibleIndex(translation: string): void {
-  const d = aiDb()
-  if (!d.prepare("SELECT name FROM sqlite_master WHERE name='bible_meta'").get()) return
-  const ids = (
-    d.prepare('SELECT rowid FROM bible_meta WHERE translation = ?').all(translation) as {
-      rowid: number
-    }[]
-  ).map((r) => r.rowid)
-  d.exec('BEGIN')
-  if (d.prepare("SELECT name FROM sqlite_master WHERE name='bible_vec'").get()) {
-    const del = d.prepare('DELETE FROM bible_vec WHERE rowid = ?')
-    for (const id of ids) del.run(BigInt(id))
-  }
-  d.prepare('DELETE FROM bible_meta WHERE translation = ?').run(translation)
-  d.exec('COMMIT')
+/** True when verses of any translation are indexed. */
+export function anyBibleIndexed(): boolean {
+  return hasTable('bible_meta') && !!aiDb().prepare('SELECT 1 FROM bible_meta LIMIT 1').get()
 }
 
 export function indexedVerseKeys(translation: string): Set<string> {

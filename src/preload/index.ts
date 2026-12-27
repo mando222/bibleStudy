@@ -76,16 +76,18 @@ const api: BibleApi = {
   restoreStudyBackup: (readerState) => ipcRenderer.invoke('backup:restore', readerState)
 }
 
+/** Show the assistant's own message, without the text Electron puts in front of it. */
+const aiCall = (channel: string, ...args: unknown[]): Promise<any> => // eslint-disable-line @typescript-eslint/no-explicit-any
+  ipcRenderer.invoke(channel, ...args).catch((e: Error) => {
+    throw new Error(e.message.replace(/^Error invoking remote method '[^']+': (?:\w*Error: )?/, ''))
+  })
+
 const ai: AiApi = {
   status: () => ipcRenderer.invoke('ai:status'),
-  setConfig: (patch) => ipcRenderer.invoke('ai:setConfig', patch),
-  cancelSetup: () => ipcRenderer.invoke('ai:cancelSetup'),
-  setupBundled: () => ipcRenderer.invoke('ai:setupBundled'),
-  onSetupProgress: (cb) => {
-    const listener = (_e: unknown, p: Parameters<typeof cb>[0]): void => cb(p)
-    ipcRenderer.on('ai:setupProgress', listener)
-    return () => ipcRenderer.removeListener('ai:setupProgress', listener)
-  },
+  connect: (address, apiKey) => aiCall('ai:connect', address, apiKey),
+  disconnect: () => aiCall('ai:disconnect'),
+  setModels: (patch) => aiCall('ai:setModels', patch),
+  removeOldModels: () => aiCall('ai:removeOldModels'),
   chat: (conversationId, messages, grounding, extraContext, activeContext) =>
     ipcRenderer.invoke('ai:chat', conversationId, messages, grounding, extraContext, activeContext),
   stop: (conversationId) => ipcRenderer.invoke('ai:stop', conversationId),
@@ -97,11 +99,11 @@ const ai: AiApi = {
     return () => ipcRenderer.removeListener('ai:token', listener)
   },
   listDocuments: () => ipcRenderer.invoke('ai:listDocuments'),
-  importDocument: () => ipcRenderer.invoke('ai:importDocument'),
+  importDocument: () => aiCall('ai:importDocument'),
   setDocumentActive: (id, active) => ipcRenderer.invoke('ai:setDocumentActive', id, active),
   deleteDocument: (id) => ipcRenderer.invoke('ai:deleteDocument', id),
   indexStatus: (translation) => ipcRenderer.invoke('ai:indexStatus', translation),
-  buildBibleIndex: (translation) => ipcRenderer.invoke('ai:buildBibleIndex', translation),
+  buildBibleIndex: (translation) => aiCall('ai:buildBibleIndex', translation),
   onIndexProgress: (cb) => {
     const listener = (_e: unknown, s: Parameters<typeof cb>[0]): void => cb(s)
     ipcRenderer.on('ai:indexProgress', listener)

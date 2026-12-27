@@ -126,7 +126,6 @@ function publishedSelection(selection: ChatCitation, fallback?: string): ChatCit
 
 /** Stream a grounded answer: yields citations first, then content tokens. */
 export async function* answer(
-  conversationId: string,
   messages: ChatMessage[],
   grounding: { translation: string } | null,
   extraContext: ChatCitation[] = [],
@@ -143,7 +142,7 @@ export async function* answer(
   let qvec: number[] | undefined
   if (lastUser) {
     try {
-      qvec = (await embed([lastUser], 'query'))[0]
+      qvec = (await embed([lastUser], 'query', signal))[0]
     } catch {
       qvec = undefined
     }
@@ -158,7 +157,7 @@ export async function* answer(
     text: h.text,
     source: h.source
   }))
-  const docHits = lastUser ? await retrieveDocs(lastUser, 5, qvec) : []
+  const docHits = lastUser ? retrieveDocs(keywords(lastUser), qvec) : []
   const docCites: ChatCitation[] = docHits.map((h) => ({
     book: '',
     bookName: h.source,
@@ -213,12 +212,5 @@ export async function* answer(
   const userPrompt = blocks.length ? `${blocks.join('\n\n')}\n\nQuestion: ${lastUser}` : lastUser
   const system = buildSystemPrompt({ grounded: !!grounding })
 
-  for await (const tok of chatTurn({
-    conversationId,
-    system,
-    priorTurns,
-    userPrompt,
-    signal
-  }))
-    yield { token: tok }
+  for await (const tok of chatTurn({ system, priorTurns, userPrompt, signal })) yield { token: tok }
 }

@@ -243,36 +243,21 @@ export interface ImportedTranslation {
 
 export type { VerseVariant } from './apparatus'
 
-// ---- Local AI assistant + RAG ----
+// ---- AI assistant + RAG, running on a server the reader connects ----
 
-export type ChatTier = 'fast' | 'balanced' | 'quality'
 export interface AiConfig {
-  baseUrl: string
+  baseUrl: string // empty until a server is connected
   chatModel: string
-  embedModel: string
-  provider: 'auto' | 'bundled' | 'ollama'
-  chatTier: 'auto' | ChatTier
+  embedModel: string // empty when the server has no model for search by meaning
 }
 export interface AiStatus {
-  available: boolean
-  activeProvider: 'bundled' | 'ollama' | 'none'
-  needsSetup: boolean
-  hasGpu: boolean
-  models: string[]
+  state: 'none' | 'ready' | 'unreachable'
+  error?: string // why the server can't be used right now
+  models: string[] // empty when the server doesn't list them
   config: AiConfig
-  chatModelLabel: string // active bundled model's display name (empty if none)
-  setupModelLabel: string
-  setupDownloadBytes: number
-  setupRequired: boolean
-  installedTiers: ChatTier[] // which bundled chat tiers are downloaded
-}
-export interface AiSetupProgress {
-  role: 'chat' | 'embed'
-  label: string
-  received: number
-  total: number
-  done: boolean
-  error?: string
+  hasApiKey: boolean // the key itself never leaves the main process
+  keySaved: boolean // false when this computer can't store it safely, so it lasts until the app closes
+  oldModelBytes: number // disk space used by models the app downloaded before 0.8.0
 }
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
@@ -315,7 +300,11 @@ export interface AiIndexStatus {
 
 export interface AiApi {
   status(): Promise<AiStatus>
-  setConfig(patch: Partial<AiConfig>): Promise<AiConfig>
+  /** Check a server and use it from now on. Leave the key out to keep the one saved for that server. */
+  connect(address: string, apiKey?: string): Promise<AiStatus>
+  disconnect(): Promise<AiStatus>
+  setModels(patch: Partial<Pick<AiConfig, 'chatModel' | 'embedModel'>>): Promise<AiStatus>
+  removeOldModels(): Promise<AiStatus>
   chat(
     conversationId: string,
     messages: ChatMessage[],
@@ -340,10 +329,6 @@ export interface AiApi {
   indexStatus(translation: string): Promise<AiIndexStatus>
   buildBibleIndex(translation: string): Promise<void>
   onIndexProgress(cb: (s: AiIndexStatus) => void): () => void
-
-  cancelSetup(): Promise<void>
-  setupBundled(): Promise<void>
-  onSetupProgress(cb: (p: AiSetupProgress) => void): () => void
 }
 
 // ---- User data (notes + highlighting), stored in a separate user.sqlite ----

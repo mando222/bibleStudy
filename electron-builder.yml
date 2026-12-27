@@ -24,14 +24,12 @@ extraResources:
 # warning that right-click → Open can clear. See build/afterPack.cjs.
 afterPack: ./build/afterPack.cjs
 
-# Native binaries (llama.cpp N-API + the sqlite-vec loadable extension) can't live inside the asar.
+# The sqlite-vec loadable extension is a native binary and can't live inside the asar.
 asarUnpack:
-  - '**/node_modules/node-llama-cpp/**'
-  - '**/node_modules/@node-llama-cpp/**'
   - '**/node_modules/sqlite-vec/**'
   - '**/node_modules/sqlite-vec-*/**'
 
-# node-llama-cpp / sqlite-vec ship prebuilt binaries — never let electron-builder run node-gyp.
+# sqlite-vec ships prebuilt binaries — never let electron-builder run node-gyp.
 npmRebuild: false
 
 mac:
@@ -39,6 +37,9 @@ mac:
   target:
     - target: dmg
     - target: zip
+  # macOS shows this when the assistant first connects to an AI server on the home or office network.
+  extendInfo:
+    NSLocalNetworkUsageDescription: Open Bible Study connects to the AI server you choose for the assistant.
   identity: null # unsigned / ad-hoc — testers bypass Gatekeeper once (see docs/INSTALL.md)
   artifactName: ${productName}-${version}-mac-${arch}.${ext}
 

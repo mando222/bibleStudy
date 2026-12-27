@@ -1,199 +1,120 @@
-import {
-  ping as ollamaPing,
-  listModels as ollamaList,
-  chatStream as ollamaChat,
-  embed as ollamaEmbed
-} from './ollama'
-import * as llamacpp from './llamacpp'
-import {
-  MODELS,
-  modelForTier,
-  resolveTier,
-  presentChatModel,
-  modelPath,
-  modelPresent,
-  remainingModelBytes,
-  downloadModel,
-  type ChatTier
-} from './models'
-import { getConfig, ensureChatModel } from './config'
-import type { AiSetupProgress, AiStatus, ChatMessage } from '../../shared/types'
+import { apiKeyFor, forgetApiKey, saveApiKey } from './apiKey'
+import { getConfig, setConfig } from './config'
+import { oldModelBytes } from './oldModels'
+import { chatStream, embedTexts, findServer, listModels, serverAddress, ServerError, type AiServer } from './server'
+import type { AiConfig, AiStatus, ChatMessage } from '../../shared/types'
 
-export type Active = 'bundled' | 'ollama' | 'none'
+const NOT_CONNECTED = 'Connect an AI server first. Open the assistant and enter its address.'
 
-function bundledReady(): boolean {
-  return presentChatModel() !== null
-}
-/** The chat model to actually run: the configured tier if downloaded, else the largest present. */
-async function bundledChatModel(): Promise<ReturnType<typeof modelForTier> | null> {
-  const cfg = getConfig()
-  const hasGpu = await llamacpp.detectGpu().catch(() => false)
-  const target = modelForTier(resolveTier(cfg.chatTier ?? 'auto', hasGpu))
-  return modelPresent(target) ? target : presentChatModel()
-}
-function installedTiers(): ChatTier[] {
-  const out: ChatTier[] = []
-  if (modelPresent(MODELS.chatFast)) out.push('fast')
-  if (modelPresent(MODELS.chatBalanced)) out.push('balanced')
-  if (modelPresent(MODELS.chatQuality)) out.push('quality')
-  return out
+function connected(): AiServer | null {
+  const { baseUrl } = getConfig()
+  return baseUrl ? { baseUrl, apiKey: apiKeyFor(baseUrl) } : null
 }
 
-export async function activeProvider(): Promise<Active> {
-  const cfg = getConfig()
-  if (cfg.provider === 'bundled') return bundledReady() ? 'bundled' : 'none'
-  if (cfg.provider === 'ollama') return (await ollamaPing(cfg.baseUrl)) ? 'ollama' : 'none'
-  // auto: prefer the in-process bundled model, then a running Ollama
-  if (bundledReady()) return 'bundled'
-  if (await ollamaPing(cfg.baseUrl)) return 'ollama'
-  return 'none'
+/** Embedding models turn text into numbers for search and can't hold a conversation. */
+const isSearchModel = (id: string): boolean => /embed|\bbge\b|\be5\b|\bgte\b|minilm/i.test(id)
+
+function firstChatModel(models: string[]): string {
+  return models.find((id) => !isSearchModel(id)) ?? models[0] ?? ''
 }
 
-/** Stream one conversation turn. Bundled keeps a KV-cached session; Ollama is stateless HTTP. */
+/** Connect to a server, choosing models it offers. An omitted key keeps the one saved for that server. */
+export async function connect(address: string, apiKey?: string): Promise<AiStatus> {
+  const key = apiKey?.trim() ?? apiKeyFor(serverAddress(address))
+  const { server, models } = await findServer(address, key)
+  const before = getConfig()
+  const kept = (id: string): string => (models.includes(id) ? id : '')
+  let embedModel = kept(before.embedModel) || (models.find(isSearchModel) ?? '')
+  if (embedModel) embedModel = await embedTexts(server, embedModel, ['test']).then(() => embedModel, () => '')
+  const keySaved = saveApiKey(server.baseUrl, key)
+  setConfig({ baseUrl: server.baseUrl, chatModel: kept(before.chatModel) || firstChatModel(models), embedModel })
+  return { ...(await status()), keySaved }
+}
+
+export function disconnect(): void {
+  forgetApiKey()
+  setConfig({ baseUrl: '', chatModel: '', embedModel: '' })
+}
+
+export async function setModels(patch: Partial<Pick<AiConfig, 'chatModel' | 'embedModel'>>): Promise<void> {
+  const server = connected()
+  if (!server) throw new Error(NOT_CONNECTED)
+  if (patch.embedModel) await embedTexts(server, patch.embedModel, ['test'])
+  setConfig(patch)
+}
+
+/** The latest turns that fit comfortably beside the passages, starting with a question. */
+function recentTurns(turns: ChatMessage[], maxChars = 16_000): ChatMessage[] {
+  let used = 0
+  let start = turns.length
+  while (start > 0 && (used += turns[start - 1].content.length) <= maxChars) start--
+  while (start < turns.length && turns[start].role !== 'user') start++
+  return turns.slice(start)
+}
+
+/** Stream one conversation turn. */
 export async function* chatTurn(opts: {
-  conversationId: string
   system: string
   priorTurns: ChatMessage[]
   userPrompt: string
   signal?: AbortSignal
 }): AsyncGenerator<string> {
-  const active = await activeProvider()
-  if (active === 'bundled') {
-    const m = await bundledChatModel()
-    if (!m) throw new Error('The assistant isn’t set up yet.')
-    yield* llamacpp.chatTurn({ modelFile: modelPath(m), ...opts })
-    return
-  }
-  if (active === 'ollama') {
-    const cfg = await ensureChatModel()
-    const messages: ChatMessage[] = [
+  const server = connected()
+  if (!server) throw new Error(NOT_CONNECTED)
+  const model = getConfig().chatModel || firstChatModel(await listModels(server).catch(() => []))
+  if (!model) throw new Error('Choose a model in the assistant’s server settings first.')
+  yield* chatStream(
+    server,
+    model,
+    [
       { role: 'system', content: opts.system },
-      ...opts.priorTurns,
+      ...recentTurns(opts.priorTurns),
       { role: 'user', content: opts.userPrompt }
-    ]
-    yield* ollamaChat(cfg.baseUrl, cfg.chatModel, messages, opts.signal)
-    return
-  }
-  throw new Error('The assistant isn’t set up yet.')
+    ],
+    opts.signal
+  )
 }
 
-/** Drop the bundled KV-cached session (on model/tier switch or a fresh conversation). */
-export async function disposeChat(): Promise<void> {
-  await llamacpp.disposeChat()
-}
-
-// nomic-embed-text expects task-instruction prefixes: documents indexed as "search_document:"
-// and queries as "search_query:". Applied to nomic models (our bundled default + Ollama's nomic).
 type EmbedRole = 'document' | 'query'
-const PREFIX: Record<EmbedRole, string> = {
-  document: 'search_document: ',
-  query: 'search_query: '
-}
 
-export async function embed(texts: string[], role: EmbedRole = 'document'): Promise<number[][]> {
-  const active = await activeProvider()
-  if (active === 'bundled') {
-    if (!modelPresent(MODELS.embed)) return []
-    return llamacpp.embed(modelPath(MODELS.embed), texts.map((t) => PREFIX[role] + t))
-  }
-  if (active === 'ollama') {
-    const cfg = getConfig()
-    const inputs = /nomic/i.test(cfg.embedModel) ? texts.map((t) => PREFIX[role] + t) : texts
-    return ollamaEmbed(cfg.baseUrl, cfg.embedModel, inputs)
-  }
-  return []
+/** Vectors for search by meaning, or [] when no search model is connected. */
+export async function embed(
+  texts: string[],
+  role: EmbedRole = 'document',
+  signal?: AbortSignal
+): Promise<number[][]> {
+  const server = connected()
+  const { embedModel } = getConfig()
+  if (!server || !embedModel) return []
+  const id = embedModelId()
+  // nomic-embed-text expects each text to say whether it is a document or a question.
+  const inputs = /nomic/i.test(embedModel) ? texts.map((t) => `search_${role}: ${t}`) : texts
+  const vectors = await embedTexts(server, embedModel, inputs, signal)
+  if (embedModelId() !== id) throw new Error('The search model changed. Start again.')
+  return vectors
 }
 
 /**
- * A stable identity for the active embedding model, so the vector store can refuse to compare
- * vectors made by different models (silently wrong retrieval). The ":sd" scheme tag marks the
- * search_document/query prefixing above — bumping it invalidates indexes built the old way.
+ * A stable identity for the search model, so the vector store never compares vectors made by
+ * different models (silently wrong results). Servers can reuse a name for another model, so the
+ * address is part of it. "sd1" marks the document/query prefixes above.
  */
 export function embedModelId(): string {
-  const cfg = getConfig()
-  const scheme = 'sd1'
-  if (cfg.provider === 'ollama') return `ollama:${cfg.embedModel}:${scheme}`
-  if (cfg.provider === 'bundled') return `bundled:${MODELS.embed.id}:${scheme}`
-  return modelPresent(MODELS.embed)
-    ? `bundled:${MODELS.embed.id}:${scheme}`
-    : `ollama:${cfg.embedModel}:${scheme}`
+  const { baseUrl, embedModel } = getConfig()
+  return `server:${baseUrl}:${embedModel}:sd1`
 }
 
 export async function status(): Promise<AiStatus> {
-  const cfg = getConfig()
-  const ollamaUp = await ollamaPing(cfg.baseUrl)
-  const ready = bundledReady()
-  const active: Active =
-    cfg.provider === 'ollama'
-      ? ollamaUp
-        ? 'ollama'
-        : 'none'
-      : cfg.provider === 'bundled'
-        ? ready
-          ? 'bundled'
-          : 'none'
-        : ready
-          ? 'bundled'
-          : ollamaUp
-            ? 'ollama'
-            : 'none'
-  const needsSetup = active === 'none'
-  const hasGpu = active !== 'ollama' ? await llamacpp.detectGpu().catch(() => false) : false
-  const target = modelForTier(resolveTier(cfg.chatTier ?? 'auto', hasGpu))
-  const models = active === 'ollama' ? await ollamaList(cfg.baseUrl) : []
-  const chatModelLabel = active === 'bundled' ? ((await bundledChatModel())?.label ?? '') : ''
-  return {
-    available: active !== 'none',
-    activeProvider: active,
-    needsSetup,
-    hasGpu,
-    models,
-    config: cfg,
-    chatModelLabel,
-    setupDownloadBytes: remainingModelBytes(target) + remainingModelBytes(MODELS.embed),
-    setupRequired: !modelPresent(target) || !modelPresent(MODELS.embed),
-    setupModelLabel: target.label,
-    installedTiers: installedTiers()
-  }
-}
-
-let setupController: AbortController | null = null
-export function cancelSetup(): void {
-  setupController?.abort(new Error('Download cancelled. You can resume setup later.'))
-}
-export async function setupBundled(onProgress: (p: AiSetupProgress) => void): Promise<void> {
-  if (setupController) throw new Error('A model download is already running.')
-  setupController = new AbortController()
-  const { signal } = setupController
+  const server = connected()
+  const found = { hasApiKey: !!server?.apiKey, keySaved: true, oldModelBytes: oldModelBytes(), models: [] as string[] }
+  if (!server) return { ...found, state: 'none', config: getConfig() }
   try {
-    const cfg = getConfig()
-    const hasGpu = await llamacpp.detectGpu().catch(() => false)
-    const chat = modelForTier(resolveTier(cfg.chatTier ?? 'auto', hasGpu))
-    await downloadModel(chat, (received, total) =>
-      onProgress({ role: 'chat', label: chat.label, received, total, done: false }), signal
-    )
-    onProgress({ role: 'chat', label: chat.label, received: chat.sizeBytes, total: chat.sizeBytes, done: true })
-    await downloadModel(MODELS.embed, (received, total) =>
-      onProgress({ role: 'embed', label: MODELS.embed.label, received, total, done: false }), signal
-    )
-    onProgress({
-      role: 'embed',
-      label: MODELS.embed.label,
-      received: MODELS.embed.sizeBytes,
-      total: MODELS.embed.sizeBytes,
-      done: true
-    })
-  } catch (e) {
-    onProgress({
-      role: 'chat',
-      label: 'model',
-      received: 0,
-      total: 0,
-      done: true,
-      error: e instanceof Error ? e.message : String(e)
-    })
-    throw e
-  } finally {
-    setupController = null
+    found.models = await listModels(server)
+  } catch (error) {
+    // A server that chats without listing its models was already checked when it was connected.
+    if (!(error instanceof ServerError && (error.status === 404 || error.status === 405)))
+      return { ...found, state: 'unreachable', config: getConfig(), error: error instanceof Error ? error.message : String(error) }
   }
+  if (!getConfig().chatModel && found.models.length) setConfig({ chatModel: firstChatModel(found.models) })
+  return { ...found, state: 'ready', config: getConfig() }
 }

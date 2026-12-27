@@ -102,8 +102,15 @@ export const APP_GUIDE: GuideSection[] = [
   },
   {
     title: "Use the study assistant",
-    keywords: "assistant ai chat ground question answer offline private cite documents",
-    body: "Open the assistant with the sparkle button in the top toolbar. It runs privately on your computer, offline. Keep 'Ground answers in Scripture' on so replies are based on the passages it cites — the citations are clickable and jump to the verse. Use Stop to halt a reply, and Clear to start a new conversation."
+    keywords: "assistant ai chat ground question answer cite documents",
+    body: "Open the assistant with the sparkle button in the top toolbar. Replies come from the AI server you connected. Keep 'Ground answers in Scripture' on so replies are based on the passages it cites — the citations are clickable and jump to the verse. Use Stop to halt a reply, and Clear to start a new conversation."
+  },
+  {
+    // Everyday words such as "serve", "model", "connect" and "address" stay out of the title and
+    // keywords, where a single match would attach this to a question about the Bible.
+    title: "AI setup for the assistant",
+    keywords: "ollama lmstudio llama endpoint api",
+    body: "Open the assistant and select the gear at the top to change the AI server or its models. Choose Change server to connect to another address. It can be on your own computer or network, such as Ollama, LM Studio or llama.cpp, or an online service with an OpenAI-compatible API. Add an API key only if the server needs it. Your questions, and the passages, notes and document parts used to answer them, are sent to that server. Disconnect stops this."
   },
   {
     title: "Ask the assistant about a specific passage",
@@ -113,7 +120,7 @@ export const APP_GUIDE: GuideSection[] = [
   {
     title: "Add documents for the assistant",
     keywords: "documents pdf notes upload context rag retrieval add file semantic index build",
-    body: "In the assistant, open the Documents panel to add your own PDF, text, or Markdown files. Checked documents are retrieved and used as context. You can also build a one-time semantic index of the Bible so the assistant can find verses by meaning, not just keywords."
+    body: "In the assistant, open the Documents panel to add your own PDF, text, or Markdown files. Parts of checked documents that match your question are used as context. If your AI server has a search (embedding) model, you can also build a one-time semantic index of the Bible so the assistant can find verses by meaning, not just keywords."
   },
   {
     title: "Scholarly lexicons",

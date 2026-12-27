@@ -1,7 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { basename, extname } from 'node:path'
 import { embed } from './provider'
-import { addChunks, searchChunks, upsertDocument } from './vectors'
+import {
+  addChunks,
+  addChunkVectors,
+  anyBibleIndexed,
+  chunksWithoutVectors,
+  resetVectors,
+  searchChunks,
+  searchChunkWords,
+  upsertDocument,
+  vectorsStale
+} from './vectors'
 import type { AiDoc } from '../../shared/types'
 
 async function extractText(path: string): Promise<string> {
@@ -49,36 +59,52 @@ export async function importDocument(path: string): Promise<AiDoc> {
   const chunks = chunkText(text)
   if (!chunks.length) throw new Error('No readable text found in that file.')
 
-  const embeddings: number[][] = []
-  for (let i = 0; i < chunks.length; i += 16) {
-    const batch = chunks.slice(i, i + 16)
-    const vecs = await embed(batch, 'document')
-    if (vecs.length !== batch.length)
-      throw new Error('Embedding failed — the assistant’s model may still be downloading.')
-    embeddings.push(...vecs)
-  }
-
   const id = `doc_${Date.now()}`
   const name = basename(path)
   upsertDocument(id, name)
-  addChunks(
-    id,
-    chunks.map((t, i) => ({ text: t, embedding: embeddings[i] }))
-  )
+  addChunks(id, chunks)
+  // The document is usable by its words straight away. Search by meaning is a bonus, so a server
+  // without a search model, or one that fails here, doesn't stop the import.
+  await embedDocuments().catch(() => undefined)
   return { id, name, chunks: chunks.length, active: true, addedAt: Date.now() }
 }
 
-/** Semantic retrieval over active documents. Pass a precomputed query vector to avoid re-embedding. */
-export async function retrieveDocs(
-  query: string,
-  k = 5,
-  qvec?: number[]
-): Promise<{ text: string; source: string }[]> {
-  try {
-    const v = qvec ?? (await embed([query], 'query'))[0]
-    if (!v) return []
-    return searchChunks(v, k)
-  } catch {
-    return []
+let queue: Promise<void> = Promise.resolve()
+
+/**
+ * Give every document passage a vector from the current search model. Vectors from another model are
+ * replaced, unless that would also discard an indexed Bible: only `replaceIndex` allows that.
+ */
+export function embedDocuments(replaceIndex = false): Promise<void> {
+  const run = async (): Promise<void> => {
+    if (vectorsStale()) {
+      if (anyBibleIndexed() && !replaceIndex) return
+      if (!(await embed(['test'])).length) return // keep the old vectors until a new model has answered
+      resetVectors()
+    }
+    const todo = chunksWithoutVectors()
+    for (let i = 0; i < todo.length; i += 16) {
+      const batch = todo.slice(i, i + 16)
+      const vectors = await embed(batch.map((c) => c.text))
+      if (!vectors.length) return
+      addChunkVectors(batch.map((c, j) => ({ id: c.id, embedding: vectors[j] })))
+    }
   }
+  const result = queue.then(run)
+  queue = result.catch(() => undefined)
+  return result
+}
+
+/** Passages from active documents, by the question's words and, with a search model, by meaning. */
+export function retrieveDocs(
+  words: string[],
+  questionVector?: number[],
+  k = 5
+): { text: string; source: string }[] {
+  const byWord = searchChunkWords(words, k)
+  const byMeaning = questionVector ? searchChunks(questionVector, k) : []
+  const seen = new Set<string>()
+  return [...byWord.slice(0, 2), ...byMeaning, ...byWord.slice(2)]
+    .filter((c) => !seen.has(c.text) && !!seen.add(c.text))
+    .slice(0, k)
 }

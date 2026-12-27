@@ -8,8 +8,13 @@ import type { AiStatus } from '../src/shared/types'
 
 let host: HTMLDivElement
 let root: Root
-const model = { available: true, activeProvider: 'bundled', config: { chatTier: 'auto' },
-  installedTiers: ['balanced'], setupModelLabel: 'Balanced model', setupDownloadBytes: 2_103_484_320 } as AiStatus
+const connected: AiStatus = { state: 'ready', models: ['study-chat', 'study-embed'], hasApiKey: false, keySaved: true, oldModelBytes: 0,
+  config: { baseUrl: 'http://ai.test:8080/v1', chatModel: 'study-chat', embedModel: 'study-embed' } }
+const unconnected: AiStatus = { ...connected, state: 'none', models: [], config: { baseUrl: '', chatModel: '', embedModel: '' } }
+const type = (input: HTMLInputElement | HTMLTextAreaElement, value: string) => act(async () => {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+})
 const button = (label: string) => [...host.querySelectorAll('button')].find(b => b.textContent?.trim() === label)!
 beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -20,8 +25,8 @@ beforeEach(() => {
   useAppStore.persist.setOptions({ storage: { getItem: () => null, setItem() {}, removeItem() {} } })
   useAppStore.setState({ ...useAppStore.getInitialState(), assistantOpen: true }, true)
   Object.assign(window, { ai: {
-    status: async () => model, listDocuments: async () => [], indexStatus: async () => ({}),
-    onToken: () => () => {}, onIndexProgress: () => () => {}, onSetupProgress: () => () => {}
+    status: async () => connected, listDocuments: async () => [], indexStatus: async () => ({}),
+    onToken: () => () => {}, onIndexProgress: () => () => {}
   } })
 })
 afterEach(async () => {
@@ -36,10 +41,7 @@ it('clears only after stopping the existing conversation and starts the next tur
   await act(async () => root.render(createElement(ChatDrawer)))
   const send = async () => {
     const input = host.querySelector('textarea')!
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'Study this')
-      input.dispatchEvent(new Event('input', { bubbles: true }))
-    })
+    await type(input, 'Study this')
     await act(async () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })))
   }
   await send()
@@ -53,18 +55,54 @@ it('clears only after stopping the existing conversation and starts the next tur
   expect((chat.mock.calls[1] as unknown[])[0]).not.toBe(originalId)
   await act(async () => finish())
 })
-it('discloses the transfer before setup and lets the reader cancel without starting indexing', async () => {
-  let reject!: (e: Error) => void
-  const setup = vi.fn(() => new Promise((_, no) => { reject = no }))
-  const cancel = vi.fn(async () => { reject(new Error('Download cancelled')) })
-  const buildBibleIndex = vi.fn()
-  Object.assign(window.ai, { status: async () => ({ ...model, available: false, activeProvider: 'none' }),
-    setupBundled: setup, cancelSetup: cancel, buildBibleIndex })
+it('contacts the server only once the assistant is open', async () => {
+  const status = vi.fn(async () => connected)
+  Object.assign(window.ai, { status })
+  useAppStore.setState({ assistantOpen: false })
   await act(async () => root.render(createElement(ChatDrawer)))
-  expect(host.textContent).toContain('2.10 GB')
-  expect(setup).not.toHaveBeenCalled()
-  await act(async () => button('Set up the assistant').click())
-  await act(async () => button('Cancel download').click())
-  expect(host.textContent).toContain('Download cancelled')
-  expect(buildBibleIndex).not.toHaveBeenCalled()
+  expect(status).not.toHaveBeenCalled()
+  await act(async () => useAppStore.getState().openAiServer())
+  expect(status).toHaveBeenCalledTimes(1)
+  expect([...host.querySelectorAll('select')].map(s => s.value)).toEqual(['study-chat', 'study-embed'])
+})
+it('says what is sent before connecting, keeps the form after a failure, then opens the chat', async () => {
+  const connect = vi.fn(async (): Promise<AiStatus> => { throw new Error('Can’t reach the AI server at ai.test:8080.') })
+  Object.assign(window.ai, { status: async () => unconnected, connect })
+  await act(async () => root.render(createElement(ChatDrawer)))
+  expect(host.textContent).toContain('Nothing is sent until you connect.')
+  expect(host.querySelector('textarea')).toBeNull()
+  const [address, key] = host.querySelectorAll('input')
+  await type(address, 'ai.test:8080')
+  await type(key, 'secret')
+  await act(async () => button('Connect').click())
+  expect(connect).toHaveBeenLastCalledWith('ai.test:8080', 'secret')
+  expect(host.querySelector('[role=alert]')?.textContent).toContain('Can’t reach')
+  expect(address.value).toBe('ai.test:8080')
+  connect.mockResolvedValue(connected)
+  await act(async () => button('Connect').click())
+  expect(host.querySelector('textarea')).not.toBeNull()
+  expect(host.textContent).toContain('study-chat · ai.test:8080')
+})
+it('keeps the conversation readable while the server is off', async () => {
+  const status = vi.fn(async (): Promise<AiStatus> => ({ ...connected, state: 'unreachable', models: [], error: 'Can’t reach the AI server.' }))
+  Object.assign(window.ai, { status })
+  useAppStore.setState({ chatMessages: [{ role: 'assistant', content: 'Saved answer' }] })
+  await act(async () => root.render(createElement(ChatDrawer)))
+  expect(host.textContent).toContain('Saved answer')
+  expect(host.textContent).toContain('Can’t reach the AI server.')
+  status.mockResolvedValue(connected)
+  await act(async () => button('Try again').click())
+  expect(host.textContent).not.toContain('Can’t reach the AI server.')
+})
+it('deletes the old downloaded models only after a second confirmation', async () => {
+  const removeOldModels = vi.fn(async () => connected)
+  Object.assign(window.ai, { status: async () => ({ ...connected, oldModelBytes: 7_594_253_000 }), removeOldModels })
+  useAppStore.setState({ aiServerOpen: true })
+  await act(async () => root.render(createElement(ChatDrawer)))
+  expect(host.textContent).toContain('7.6 GB')
+  await act(async () => button('Delete old AI files…').click())
+  expect(removeOldModels).not.toHaveBeenCalled()
+  await act(async () => button('Delete').click())
+  expect(removeOldModels).toHaveBeenCalledTimes(1)
+  expect(host.textContent).not.toContain('7.6 GB')
 })

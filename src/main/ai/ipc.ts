@@ -1,8 +1,8 @@
 import { ipcMain, dialog, BrowserWindow } from 'electron'
-import { setConfig } from './config'
-import { status, setupBundled, cancelSetup } from './provider'
+import { status, connect, disconnect, setModels } from './provider'
+import { removeOldModels } from './oldModels'
 import { answer } from './assistant'
-import { importDocument } from './documents'
+import { importDocument, embedDocuments } from './documents'
 import { listDocuments, setDocumentActive, deleteDocument } from './vectors'
 import { indexStatus, buildBibleIndex } from './bibleIndex'
 import type { AiConfig, ChatCitation, ChatMessage } from '../../shared/types'
@@ -13,14 +13,28 @@ const chatControllers = new Map<string, AbortController>()
 export function registerAiIpc(): void {
   ipcMain.handle('ai:status', () => status())
 
-  ipcMain.handle('ai:setConfig', (_e, patch: Partial<AiConfig>) => setConfig(patch))
-
-  // First-run: download the hardware-adapted bundled model(s) into userData, with progress.
-  ipcMain.handle('ai:cancelSetup', () => cancelSetup())
-  ipcMain.handle('ai:setupBundled', async (e) => {
-    await setupBundled((p) => {
-      if (!e.sender.isDestroyed()) e.sender.send('ai:setupProgress', p)
-    })
+  // Documents added earlier get vectors from a newly chosen search model in the background.
+  // They stay searchable by their words if that fails.
+  const refreshDocuments = (): void => void embedDocuments().catch(() => undefined)
+  ipcMain.handle('ai:connect', async (_e, address: string, apiKey?: string) => {
+    const result = await connect(address, apiKey)
+    refreshDocuments()
+    return result
+  })
+  ipcMain.handle('ai:disconnect', () => {
+    disconnect()
+    return status()
+  })
+  ipcMain.handle('ai:setModels', async (_e, patch: Partial<AiConfig>) => {
+    const models: Partial<AiConfig> = {}
+    if (typeof patch.chatModel === 'string') models.chatModel = patch.chatModel.trim()
+    if (typeof patch.embedModel === 'string') models.embedModel = patch.embedModel.trim()
+    await setModels(models)
+    if (models.embedModel) refreshDocuments()
+    return status()
+  })
+  ipcMain.handle('ai:removeOldModels', () => {
+    removeOldModels()
     return status()
   })
 
@@ -43,7 +57,6 @@ export function registerAiIpc(): void {
       let citations: ChatCitation[] = []
       try {
         for await (const part of answer(
-          conversationId,
           messages,
           grounding,
           extraContext,
@@ -86,11 +99,9 @@ export function registerAiIpc(): void {
       grounding: { translation: string } | null,
       activeContext?: string
     ) => {
-      const controller = new AbortController()
-      const convId = `nb_${Date.now().toString(36)}`
       let text = ''
       try {
-        for await (const part of answer(convId, messages, grounding, [], activeContext, controller.signal)) {
+        for await (const part of answer(messages, grounding, [], activeContext)) {
           if (part.token) text += part.token
         }
       } catch (err) {

@@ -18,9 +18,9 @@ we start it.
   (fixed YHWH, occurrence-specific transliterations, or a cited Hebrew, Aramaic, or Greek form for the selected edition);
   **TR-vs-Critical apparatus**; **"best guess ⇄ all parses"** (Scripture-attested ambiguity).
 - **Septuagint** — the Swete Greek Old Testament supports passage comparison and original-text search. The interlinear presents its Greek wording with edition-local references.
-- **AI assistant (opt-in)** — bundled in-process model (node-llama-cpp) with **Fast/Balanced/Quality
-  tiers** (Llama-3.2-1B / 3B / Qwen2.5-7B), auto-download, grounded Bible Q&A, low-temp + strict
-  grounding; **RAG** over the verse corpus + user documents (sqlite-vec), document manager.
+- **AI assistant (opt-in)** — connects to an **OpenAI-compatible server the reader chooses** (Ollama,
+  LM Studio, llama.cpp, vLLM or a hosted service); grounded Bible Q&A, low-temp + strict grounding;
+  **RAG** over the verse corpus + user documents (sqlite-vec), document manager.
 - **Extensibility** — import-your-own translation (SWORD/MySword/e-Sword); About/Credits attribution.
 - **Distribution** — macOS / Windows / Linux installers via electron-builder; **version-driven
   releases** (bump `package.json` → CI builds + publishes a GitHub Release with notes); app icon;
@@ -128,7 +128,7 @@ home for those, grouped by how license-clean each is.
 
 ### AI assistant
 - Persist chat history; per-note / per-passage "ask about this."
-- Better retrieval (rerank, cite exact verses); optional larger/remote models for power users.
+- Better retrieval (rerank, cite exact verses).
 - Summarize a chapter / word-study assistant flows.
 
 ### Platform & polish

@@ -1,12 +1,15 @@
 import StudyDrawer from './StudyDrawer'
 import { useEffect, useRef, useState } from 'react'
-import type { AiDoc, AiIndexStatus, AiSetupProgress, AiStatus, ChatCitation } from '@shared/types'
+import type { AiDoc, AiIndexStatus, AiStatus, ChatCitation } from '@shared/types'
 import { useAppStore, type ChatMsg as Msg } from '@/store/useAppStore'
 import { mapPassage, mapChapter } from '@shared/passageMapping'
 import { BOOK_BY_ID } from '@shared/books'
 import { citationLabel } from '@shared/refs'
-import { SparkleIcon, SendIcon, FileIcon } from './icons'
+import { SparkleIcon, SendIcon, FileIcon, SettingsIcon } from './icons'
+import AiServerSettings from './AiServerSettings'
 import LinkedScripture from './LinkedScripture'
+
+const withError = (reply: string, error: string): string => `${reply ? `${reply}\n\n` : ''}⚠️ ${error}`
 
 export default function ChatDrawer(): JSX.Element {
   const open = useAppStore((s) => s.assistantOpen)
@@ -53,7 +56,7 @@ export default function ChatDrawer(): JSX.Element {
   const [messages, setMessages] = useState<Msg[]>(() => savedChat)
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  // A stable id per conversation so the main process can keep a KV-cached session and cancel it.
+  // A stable id per conversation so the main process can cancel its reply.
   const [convId, setConvId] = useState(() => `c_${Date.now().toString(36)}`)
   const clearAfterStop = useRef(false)
   const resetConversation = (): void => {
@@ -138,53 +141,29 @@ export default function ChatDrawer(): JSX.Element {
     }
   }
 
+  const showServer = useAppStore((s) => s.aiServerOpen)
+  const setShowServer = useAppStore((s) => s.setAiServerOpen)
   const refreshStatus = (): void => {
     window.ai
       ?.status()
       .then(setStatus)
       .catch(() => setStatus(null))
   }
-
-  const [setupBusy, setSetupBusy] = useState(false)
-  const [setupProg, setSetupProg] = useState<AiSetupProgress | null>(null)
-  const [setupMessage, setSetupMessage] = useState('')
-  const cancel = () => void window.ai.cancelSetup().catch(e => setSetupMessage(String(e)))
-  const runSetup = async (): Promise<void> => {
-    if (setupBusy || !window.ai) return
-    setSetupMessage('')
-    setSetupProg(null)
-    setSetupBusy(true)
-    try {
-      await window.ai.setupBundled()
-      // Build the semantic Bible index in the background so "search by meaning" just works.
-      window.ai
-        ?.indexStatus(primary)
-        .then((s) => {
-          const done = s.bibleTotal > 0 && s.bibleIndexed >= s.bibleTotal && !s.stale
-          if (!done && !s.building) void buildIndex()
-        })
-        .catch(() => undefined)
-    } catch (e) {
-      setSetupMessage(e instanceof Error ? e.message : String(e))
-    } finally {
-      setSetupBusy(false)
-      refreshStatus()
-    }
-  }
-
-  // Switch the bundled model tier; download it on demand if not already present.
-  const changeTier = async (tier: string): Promise<void> => {
-    if (!window.ai) return
-    await window.ai.setConfig({ chatTier: tier as never })
-    const st = await window.ai.status()
-    setStatus(st)
-    setSetupMessage('')
+  // Contact the server only when the reader opens the assistant, never at launch.
+  useEffect(() => {
+    if (open) refreshStatus()
+  }, [open])
+  const changeStatus = (next: AiStatus): void => {
+    setStatus(next)
+    if (next.state !== 'none' && !next.config.chatModel) setShowServer(true) // still needs a model
+    window.ai
+      ?.indexStatus(primary)
+      .then(setIdx)
+      .catch(() => undefined)
   }
 
   useEffect(() => {
-    refreshStatus()
     loadDocs()
-    const unsubSetup = window.ai?.onSetupProgress(setSetupProg)
     const unsub = window.ai?.onToken((ev) => {
       if (clearAfterStop.current) return
       setMessages((prev) => {
@@ -194,15 +173,12 @@ export default function ChatDrawer(): JSX.Element {
         if (last.role !== 'assistant') return prev
         if (ev.citations) last.citations = ev.citations
         if (ev.token) last.content += ev.token
-        if (ev.error) last.content += `\n\n⚠️ ${ev.error}`
+        if (ev.error) last.content = withError(last.content, ev.error)
         copy[copy.length - 1] = last
         return copy
       })
     })
-    return () => {
-      unsub?.()
-      unsubSetup?.()
-    }
+    return unsub
   }, [])
 
   useEffect(() => {
@@ -238,7 +214,7 @@ export default function ChatDrawer(): JSX.Element {
       setMessages((prev) => {
         const copy = [...prev]
         const last = copy[copy.length - 1]
-        if (last?.role === 'assistant') last.content += `\n\n⚠️ ${e instanceof Error ? e.message : e}`
+        if (last?.role === 'assistant') last.content = withError(last.content, e instanceof Error ? e.message : String(e))
         return copy
       })
     } finally { finishTurn() }
@@ -267,14 +243,10 @@ export default function ChatDrawer(): JSX.Element {
       setMessages((prev) => {
         const copy = [...prev]
         const last = copy[copy.length - 1]
-        if (last?.role === 'assistant') last.content += `\n\n⚠️ ${e instanceof Error ? e.message : e}`
+        if (last?.role === 'assistant') last.content = withError(last.content, e instanceof Error ? e.message : String(e))
         return copy
       })
     } finally { finishTurn() }
-  }
-
-  const setModel = (m: string): void => {
-    window.ai?.setConfig({ chatModel: m }).then(() => refreshStatus())
   }
 
   return (
@@ -282,37 +254,6 @@ export default function ChatDrawer(): JSX.Element {
       <div className="h-12 shrink-0 border-b border-line px-3 flex items-center gap-2">
         <SparkleIcon className="w-5 h-5 text-accent" />
         <span className="font-semibold text-sm text-ink">Assistant</span>
-        {status?.activeProvider === 'ollama' && status.models.length > 0 && (
-          <select
-            value={status.config.chatModel}
-            onChange={(e) => setModel(e.target.value)}
-            className="ml-1 bg-elevated border border-line rounded-md text-xs px-1.5 py-1 text-muted max-w-[150px]"
-          >
-            {status.models.map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
-          </select>
-        )}
-        {status?.activeProvider === 'bundled' && (
-          <select
-            value={status.config.chatTier}
-            onChange={(e) => void changeTier(e.target.value)}
-            disabled={setupBusy}
-            title={status.chatModelLabel ? `Running ${status.chatModelLabel}` : undefined}
-            className="ml-1 bg-elevated border border-line rounded-md text-xs px-1.5 py-1 text-muted disabled:opacity-50"
-          >
-            <option value="auto">Auto</option>
-            <option value="fast">Fast{status.installedTiers.includes('fast') ? '' : ' ↓'}</option>
-            <option value="balanced">
-              Balanced{status.installedTiers.includes('balanced') ? '' : ' ↓'}
-            </option>
-            <option value="quality">
-              Quality{status.installedTiers.includes('quality') ? '' : ' ↓'}
-            </option>
-          </select>
-        )}
         <div className="flex-1" />
         <button
           onClick={() => setShowDocs((v) => !v)}
@@ -324,6 +265,15 @@ export default function ChatDrawer(): JSX.Element {
           <FileIcon className="w-3.5 h-3.5" />
           {activeDocs > 0 && <span className="tabular-nums">{activeDocs}</span>}
         </button>
+        <button
+          onClick={() => setShowServer(!showServer)}
+          aria-label="AI server settings"
+          aria-expanded={showServer}
+          title="AI server settings"
+          className={`px-1.5 py-1 rounded-md ${showServer ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-elevated'}`}
+        >
+          <SettingsIcon className="w-3.5 h-3.5" />
+        </button>
         {messages.length > 0 && (
           <button onClick={newConversation} className="text-xs text-muted hover:text-accent px-2">
             Clear
@@ -334,35 +284,19 @@ export default function ChatDrawer(): JSX.Element {
         </button>
       </div>
 
-      {status?.activeProvider === 'bundled' && status.setupRequired && !setupBusy && (
-        <button onClick={() => void runSetup()} className="border-b border-line p-2 text-sm text-accent">
-          Download {status.setupModelLabel} setup files ({downloadSize(status.setupDownloadBytes)})
-        </button>
+      {showServer && status && status.state !== 'none' && (
+        <div className="shrink-0 max-h-[60%] overflow-y-auto border-b border-line bg-elevated/40 p-3">
+          <AiServerSettings status={status} onStatus={changeStatus} />
+        </div>
       )}
-      {setupMessage && <p role="status" className="p-2 text-sm text-muted">{setupMessage}</p>}
-      {setupBusy && status?.available && (
-        <div className="shrink-0 border-b border-line px-3 py-2 bg-elevated/40">
-          <div className="flex justify-between text-[11px] text-muted mb-1">
-            <span>Downloading {setupProg?.label ?? 'model'}…</span>
-            <button className="text-accent" onClick={cancel}>Cancel download</button>
-            {setupProg && setupProg.total > 0 && (
-              <span className="tabular-nums">
-                {Math.round((100 * setupProg.received) / setupProg.total)}%
-              </span>
-            )}
-          </div>
-          <div className="h-1 rounded bg-line overflow-hidden">
-            <div
-              className="h-full bg-accent transition-all"
-              style={{
-                width: `${setupProg && setupProg.total > 0 ? Math.round((100 * setupProg.received) / setupProg.total) : 0}%`
-              }}
-            />
-          </div>
+      {status?.state === 'unreachable' && (
+        <div role="status" className="shrink-0 border-b border-line px-3 py-2 text-xs text-muted">
+          {status.error}{' '}
+          <button className="text-accent hover:underline" onClick={refreshStatus}>Try again</button>
         </div>
       )}
 
-      {showDocs && status?.available && (
+      {showDocs && status && status.state !== 'none' && (
         <div className="border-b border-line p-3 bg-elevated/40">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[11px] uppercase tracking-wider text-faint">
@@ -379,8 +313,8 @@ export default function ChatDrawer(): JSX.Element {
           {docErr && <div className="text-xs text-red-500 mb-1">{docErr}</div>}
           {docs.length === 0 ? (
             <p className="text-xs text-muted leading-relaxed">
-              Add your notes or a position paper (PDF, txt, md). Checked documents are retrieved and
-              fed to the assistant as context.
+              Add your notes or a position paper (PDF, txt, md). Parts of checked documents that match
+              your question are sent to your AI server with it.
             </p>
           ) : (
             <ul className="space-y-1 max-h-40 overflow-y-auto">
@@ -413,7 +347,7 @@ export default function ChatDrawer(): JSX.Element {
               <span className="text-[11px] uppercase tracking-wider text-faint">
                 Semantic search · {primary}
               </span>
-              {indexDone ? (
+              {!status.config.embedModel ? null : indexDone ? (
                 <span className="text-xs text-accent">On ✓</span>
               ) : idx?.building ? (
                 <span className="text-xs text-muted tabular-nums">Building… {indexPct}%</span>
@@ -432,14 +366,25 @@ export default function ChatDrawer(): JSX.Element {
               <div className="mt-1.5 text-[11px] text-red-500 leading-snug">{idxErr ?? idx?.error}</div>
             )}
             <p className="text-[11px] text-muted mt-1 leading-relaxed">
-              Find verses by meaning, not just keywords. One-time; runs locally.
+              {status.config.embedModel
+                ? 'Find verses by meaning, not just keywords. Your AI server reads this translation once to build the index.'
+                : 'To find verses by meaning, choose a search model in AI server settings.'}
             </p>
           </div>
         </div>
       )}
 
-      {status && !status.available ? (
-        <Setup busy={setupBusy} progress={setupProg} onSetup={() => void runSetup()} cancel={cancel} status={status} />
+      {status?.state === 'none' ? (
+        <div className="flex-1 overflow-y-auto p-6">
+          <SparkleIcon className="w-9 h-9 text-faint mb-3" />
+          <h2 className="font-medium text-ink">Connect an AI server</h2>
+          <p className="mt-1 mb-4 text-sm leading-relaxed text-muted">
+            Ask study questions and get answers that cite the text you&rsquo;re reading. The assistant uses an AI
+            server you choose: one on your own computer or network, such as Ollama, LM Studio or llama.cpp, or an
+            online service with an OpenAI-compatible API.
+          </p>
+          <AiServerSettings status={status} onStatus={changeStatus} />
+        </div>
       ) : (
         <>
           <div ref={scrollRef} className="flex-1 overflow-y-auto p-3 space-y-3">
@@ -448,6 +393,11 @@ export default function ChatDrawer(): JSX.Element {
                 <SparkleIcon className="w-8 h-8 mx-auto text-faint mb-3" />
                 Ask about a passage, a word, or where a theme appears. Answers are grounded in the{' '}
                 <span className="text-accent">{primary}</span> and cite the verses they use.
+                {status?.config.chatModel && (
+                  <span className="mt-3 block text-xs text-faint break-words">
+                    {status.config.chatModel} · {new URL(status.config.baseUrl).host}
+                  </span>
+                )}
               </div>
             ) : (
               messages.map((m, i) => (
@@ -581,69 +531,6 @@ function Bubble({
           </div>
         )}
       </div>
-    </div>
-  )
-}
-
-function downloadSize(bytes: number): string {
-  return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2)} GB` : `${Math.ceil(bytes / 1e6)} MB`
-}
-
-function Setup({
-  busy,
-  progress,
-  onSetup, cancel, status
-}: {
-  cancel: () => void
-  status: AiStatus
-  busy: boolean
-  progress: AiSetupProgress | null
-  onSetup: () => void
-}): JSX.Element {
-  const mb = (n: number): string => `${(n / 1e6).toFixed(0)} MB`
-  const pct =
-    progress && progress.total > 0 ? Math.min(100, Math.round((100 * progress.received) / progress.total)) : 0
-
-  return (
-    <div className="flex-1 flex flex-col items-center justify-center text-center p-6 text-sm text-muted">
-      <SparkleIcon className="w-9 h-9 text-faint mb-3" />
-      {busy ? (
-        <>
-          <p className="text-ink font-medium">Setting up the assistant…</p>
-          <p className="mt-1 max-w-xs leading-relaxed">
-            Downloading {progress?.label ?? status.setupModelLabel}. You can cancel and resume later.
-          </p>
-          <button onClick={cancel} className="mt-2 text-accent underline">Cancel download</button>
-          <div className="mt-4 w-full max-w-xs">
-            <div className="h-1.5 rounded bg-line overflow-hidden">
-              <div className="h-full bg-accent transition-all" style={{ width: `${pct}%` }} />
-            </div>
-            <div className="mt-1.5 flex justify-between text-[11px] text-faint tabular-nums">
-              <span>{pct}%</span>
-              {progress && progress.total > 0 && (
-                <span>
-                  {mb(progress.received)} / {mb(progress.total)}
-                </span>
-              )}
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="text-ink font-medium">Turn on the assistant</p>
-          <p className="mt-1 max-w-xs leading-relaxed">
-            Ask study questions and get answers grounded in the text you&rsquo;re reading. It runs
-            privately on this computer and works offline — no account, no cloud.
-          </p>
-          <p className="mt-2 text-xs">{status.setupModelLabel} and the search model require a download of up to {downloadSize(status.setupDownloadBytes)}. You can cancel during setup.</p>
-          <button
-            onClick={onSetup}
-            className="mt-4 px-4 py-2 rounded-md bg-accent text-white text-sm font-medium hover:opacity-90"
-          >
-            Set up the assistant
-          </button>
-        </>
-      )}
     </div>
   )
 }

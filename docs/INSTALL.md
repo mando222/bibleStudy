@@ -106,9 +106,38 @@ The study features — reading, parallel translations, Strong's numbers,
 interlinear, lexicons, notes, search — all work immediately, offline, with no
 setup.
 
-The **Assistant** is optional. The first time you turn it on, it downloads a
-small language model that then runs privately on your own computer. That's a
-one-time download and needs an internet connection just for that step.
+The **Assistant** is optional and needs an AI server. The app doesn't include
+one. You can use:
+
+- a program on your own computer or home network, such as
+  [Ollama](https://ollama.com), [LM Studio](https://lmstudio.ai) or
+  [llama.cpp](https://github.com/ggml-org/llama.cpp), or
+- an online service with an OpenAI-compatible API.
+
+To connect:
+
+1. Open **Assistant** in the top toolbar.
+2. Enter the server's address. Ollama on the same computer is
+   `http://localhost:11434`. For another machine, use its address and port, for
+   example `http://192.168.1.20:8080`.
+3. Add an API key if the server needs one, then choose **Connect**.
+
+The app picks a model from those the server offers. The gear at the top of the
+assistant lets you choose another one, or change servers. On a Mac, allow the app
+to find devices on your local network if macOS asks.
+
+**What is sent.** Your questions go to the server you connect, along with the
+passages, notes and parts of added documents used to answer them. Nothing is sent
+until you connect one. The API key is encrypted by your operating system and is
+left out of study backups. On a Mac this uses your keychain, so macOS may ask for
+permission.
+
+**Search by meaning.** If the server also has an embedding model, such as
+`nomic-embed-text`, choose it under the gear and build the index from the
+Documents panel. Without one, the assistant searches by keywords.
+
+**Coming from 0.7.0 or earlier?** The app used to download its own models. They
+are no longer used, and the gear shows a button to delete them and free the space.
 
 ---
 

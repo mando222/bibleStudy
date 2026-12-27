@@ -9,7 +9,7 @@ import { defaultTextPreference } from '@shared/textPreference'
 import type {
   AiApi,
   AiDoc,
-  AiSetupProgress,
+  AiStatus,
   AiTokenEvent,
   BibleApi,
   ChapterContent,
@@ -342,22 +342,15 @@ export async function installDevMock(): Promise<void> {
   }
   ;(window as unknown as { notebook: NotebookApi }).notebook = notebook
 
-  // Simulated assistant so the chat UI previews in the browser (real one runs on Ollama in-app).
+  // Simulated assistant so the chat UI previews in the browser (the desktop app connects to a real server).
   const tokenListeners = new Set<(e: AiTokenEvent) => void>()
   const emit = (e: AiTokenEvent): void => tokenListeners.forEach((cb) => cb(e))
-  const cfg = {
-    baseUrl: 'http://localhost:11434',
-    chatModel: '',
-    embedModel: 'nomic-embed-text',
-    provider: 'auto' as const,
-    chatTier: 'auto' as 'auto' | 'fast' | 'balanced' | 'quality'
+  // Preview starts unconnected so the connection form is visible.
+  const mockStatus: AiStatus = {
+    state: 'none', models: [], config: { baseUrl: '', chatModel: '', embedModel: '' },
+    hasApiKey: false, keySaved: true, oldModelBytes: 0
   }
-  const installed = new Set<'fast' | 'balanced' | 'quality'>()
-  // Preview starts un-set-up so the seamless "Set up the assistant" flow is visible.
-  let setupCancelled = false
-  let setupDone = false
   const stoppedChats = new Set<string>()
-  const setupListeners = new Set<(p: AiSetupProgress) => void>()
   const mockCites = (): ChatCitation[] =>
     (data.search?.hits ?? []).slice(0, 4).map((h) => ({
       book: h.book,
@@ -372,53 +365,22 @@ export async function installDevMock(): Promise<void> {
   let mockIndexed = 0
   const idxListeners = new Set<(s: { bibleIndexed: number; bibleTotal: number; building: boolean }) => void>()
   const ai: AiApi = {
-    status: async () => {
-      const label = { fast: 'Llama 3.2 1B Instruct', balanced: 'Llama 3.2 3B Instruct', quality: 'Qwen2.5 7B Instruct' }
-      const tier = cfg.chatTier === 'auto' ? 'quality' : cfg.chatTier
-      return {
-        available: setupDone,
-        activeProvider: (setupDone ? 'bundled' : 'none') as 'bundled' | 'none',
-        needsSetup: !setupDone,
-        hasGpu: true,
-        models: [] as string[],
-        config: cfg,
-        chatModelLabel: setupDone ? label[tier] : '',
-        setupModelLabel: label[tier],
-        setupRequired: !installed.has(tier),
-        setupDownloadBytes: (installed.has(tier) ? 0 : { fast: 807694464, balanced: 2019377696, quality: 4683074240 }[tier]) + (setupDone ? 0 : 84106624),
-        installedTiers: [...installed]
-      }
+    status: async () => ({ ...mockStatus }),
+    connect: async (address, apiKey) => {
+      const models = ['preview-chat', 'preview-embed']
+      Object.assign(mockStatus, { state: 'ready', models, hasApiKey: !!apiKey,
+        config: { baseUrl: address, chatModel: models[0], embedModel: models[1] } })
+      return { ...mockStatus }
     },
-    setConfig: async (patch) => Object.assign(cfg, patch),
-    cancelSetup: async () => { setupCancelled = true },
-    setupBundled: async () => {
-      setupCancelled = false
-      const tier = cfg.chatTier === 'auto' ? 'quality' : cfg.chatTier
-      const chat = { fast: ['Llama 3.2 1B Instruct', 807_694_016], balanced: ['Llama 3.2 3B Instruct', 2_019_377_696], quality: ['Qwen2.5 7B Instruct', 4_683_074_240] }[tier] as [string, number]
-      // Simulate the one-time model download with progress, then flip to ready.
-      const steps: { role: 'chat' | 'embed'; label: string; total: number }[] = [
-        { role: 'chat', label: chat[0], total: chat[1] },
-        { role: 'embed', label: 'Nomic Embed Text v1.5', total: 84_106_624 }
-      ]
-      for (const s of steps) {
-        for (let got = 0; got < s.total; got += Math.ceil(s.total / 20)) {
-          await new Promise((r) => setTimeout(r, 60))
-          if (setupCancelled) throw new Error('Download cancelled. You can resume setup later.')
-          setupListeners.forEach((cb) =>
-            cb({ role: s.role, label: s.label, received: Math.min(got, s.total), total: s.total, done: false })
-          )
-        }
-        setupListeners.forEach((cb) =>
-          cb({ role: s.role, label: s.label, received: s.total, total: s.total, done: true })
-        )
-      }
-      installed.add(tier)
-      setupDone = true
+    disconnect: async () => {
+      Object.assign(mockStatus, { state: 'none', models: [], hasApiKey: false, config: { baseUrl: '', chatModel: '', embedModel: '' } })
+      return { ...mockStatus }
     },
-    onSetupProgress: (cb) => {
-      setupListeners.add(cb)
-      return () => setupListeners.delete(cb)
+    setModels: async (patch) => {
+      mockStatus.config = { ...mockStatus.config, ...patch }
+      return { ...mockStatus }
     },
+    removeOldModels: async () => ({ ...mockStatus, oldModelBytes: 0 }),
     chat: async (conversationId, _messages, grounding, extraContext) => {
       stoppedChats.delete(conversationId)
       const cites = [...(extraContext ?? []), ...(grounding ? mockCites() : [])]
@@ -427,7 +389,7 @@ export async function installDevMock(): Promise<void> {
         .filter((c) => !c.source)
         .map((c) => `${c.bookName} ${c.chapter}:${c.verse}`)
         .join(', ')
-      const text = `This is a preview reply — in the desktop app the assistant runs privately on your computer. Grounding in the cited passages${refs ? ` (${refs})` : ''}, it would answer your question here, streaming word by word and citing the verses it used.`
+      const text = `This is a preview reply — in the desktop app the reply comes from the AI server you connect. Grounding in the cited passages${refs ? ` (${refs})` : ''}, it would answer your question here, streaming word by word and citing the verses it used.`
       for (const w of text.split(/(\s+)/)) {
         await new Promise((r) => setTimeout(r, 18))
         if (stoppedChats.has(conversationId)) break

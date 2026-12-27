@@ -6,12 +6,6 @@ import { useAppStore } from '@/store/useAppStore'
 import StudyBackupControls from './StudyBackupControls'
 import { BookIcon } from './icons'
 
-const AI: Source[] = [
-  { what: 'Llama 3.2 (1B / 3B) Instruct', detail: 'Assistant — downloaded on demand', license: 'Llama 3.2 Community License — Meta', url: 'https://huggingface.co/meta-llama' },
-  { what: 'Qwen2.5 7B Instruct', detail: 'Assistant (Quality tier)', license: 'Apache 2.0 — Alibaba', url: 'https://huggingface.co/Qwen' },
-  { what: 'Nomic Embed Text v1.5', detail: 'Embeddings for semantic search', license: 'Apache 2.0 — Nomic AI', url: 'https://huggingface.co/nomic-ai' }
-]
-
 interface UpdateControls {
   update: UpdateInfo | null
   onChecked: (info: UpdateInfo | null) => void
@@ -90,13 +84,11 @@ export default function AboutModal({ update, onChecked, onViewUpdate }: UpdateCo
             ))}
           </Section>
 
-          <Section title="AI assistant (optional, downloaded on demand)">
-            {AI.map((s) => (
-              <SourceRow key={s.what} s={s} />
-            ))}
-          </Section>
-
           <p className="mt-5 text-xs text-faint">
+            No AI model is included. The optional assistant uses the AI server you connect, under that
+            server’s own terms.
+          </p>
+          <p className="mt-2 text-xs text-faint">
             The ESV, NASB and NKJV are copyrighted and are not included. Corrections to CC-BY data should go
             upstream to the respective projects.
           </p>

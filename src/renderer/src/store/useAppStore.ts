@@ -118,6 +118,9 @@ interface AppState {
 
   // AI assistant drawer
   assistantOpen: boolean
+  aiServerOpen: boolean
+  setAiServerOpen: (v: boolean) => void
+  openAiServer: () => void
   setAssistantOpen: (v: boolean) => void
   // A passage selected to ask the assistant about (shown as a context pill; transient).
   pendingContext: PendingContext | null
@@ -315,6 +318,9 @@ export const useAppStore = create<AppState>()(
       setFrequencyGreekEdition: (frequencyGreekEdition) => set({ frequencyGreekEdition }),
 
       assistantOpen: false,
+      aiServerOpen: false,
+      setAiServerOpen: (aiServerOpen) => set({ aiServerOpen }),
+      openAiServer: () => set({ aiServerOpen: true, assistantOpen: true, notebookOpen: false, settingsOpen: false }),
       setAssistantOpen: (assistantOpen) => set(assistantOpen ? { assistantOpen, notebookOpen: false } : { assistantOpen }),
       pendingContext: null,
       askAssistantAbout: (pendingContext) => set({ pendingContext, assistantOpen: true, notebookOpen: false }),

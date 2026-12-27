@@ -19,6 +19,7 @@ function PreferredTextSettings({ children }: { children?: ReactNode }): JSX.Elem
   const order = useAppStore(s => s.preferredTextOrder)
   const setOrder = useAppStore(s => s.setPreferredTextOrder)
   const setOpen = useAppStore(s => s.setSettingsOpen)
+  const openAiServer = useAppStore(s => s.openAiServer)
   const dialog = useRef<HTMLDialogElement>(null)
 
   useLayoutEffect(() => {
@@ -50,6 +51,10 @@ function PreferredTextSettings({ children }: { children?: ReactNode }): JSX.Elem
       {import.meta.env.VITE_STUDY_MOBILE !== 'true' && <>
         <ThemeSelect className="flex items-center justify-between gap-3 py-3 text-sm" />
         <TextSize className="flex items-center justify-between gap-3 pb-3 text-sm" />
+        <div className="flex items-center justify-between gap-3 pb-3 text-sm">
+          <span>AI assistant (optional)</span>
+          <button type="button" onClick={openAiServer} className="text-accent hover:underline">AI server settings…</button>
+        </div>
       </>}
       {children && <details className="border-b border-line py-3"><summary className="cursor-pointer font-medium">Translations, backups and updates</summary>{children}</details>}
       <h3 className="mt-3 font-medium">Preferred text order</h3>
