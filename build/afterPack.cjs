@@ -20,11 +20,16 @@
 
 const { execFileSync } = require('node:child_process')
 const { join } = require('node:path')
+const { setProgramId } = require('./machoId.cjs')
 
 exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'darwin') return
 
-  const app = join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`)
+  const { productFilename, macBundleIdentifier } = context.packager.appInfo
+  const app = join(context.appOutDir, `${productFilename}.app`)
+
+  // Before signing, which covers the executable.
+  setProgramId(join(app, 'Contents/MacOS', productFilename), macBundleIdentifier)
 
   // --deep is deprecated by Apple for distribution signing, but it remains the practical way to
   // ad-hoc sign an Electron bundle's nested frameworks and unpacked native binaries in one pass.

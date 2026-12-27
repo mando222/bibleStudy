@@ -16,7 +16,7 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 ### Added
 
-- **Connect the assistant to your own AI server**, on desktop. Enter the address of a server on your computer or network, such as Ollama, LM Studio or llama.cpp, or of an online service with an OpenAI-compatible API, and add a key if it needs one. The app finds the models it offers. Your operating system encrypts the key, and study backups leave it out.
+- **Connect the assistant to your own AI server**, on desktop. Enter the address of a server on your computer or network, such as Ollama, LM Studio or llama.cpp, or of an online service with an OpenAI-compatible API, and add a key if it needs one. The app finds the models it offers. Your operating system encrypts the key, and study backups leave it out. On a Mac, choose Allow when macOS asks to let the app find devices on your network.
 - Documents you add to the assistant are now searched by their words as well as by meaning, so they work with any server.
 - **Update the desktop app from inside it.** When there is a new version, choose Download and keep reading. The app checks the file and gets it ready, then a Restart button closes the app and reopens it as the new version. It works on a Mac, on Windows, and with the Linux AppImage. The Linux .deb package still saves the installer for you to open. This starts with the update after this one, so install this version by hand once more.
 
@@ -33,6 +33,7 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 ### Fixed
 
+- On a Mac, permission to reach a server on your home network could be saved for a different app, so this one stayed blocked. The app now has its own identity for macOS.
 - In the interlinear on desktop, the whole window could scroll down into empty space.
 
 ### Removed

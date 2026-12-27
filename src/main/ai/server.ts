@@ -73,9 +73,15 @@ async function request(server: AiServer, path: string, init: RequestInit = {}): 
   } catch (error) {
     // A Stop is reported as itself; a timeout or a refused connection means nobody answered.
     if (init.signal?.aborted && (init.signal.reason as Error)?.name !== 'TimeoutError') throw error
-    throw new Error(
-      `Can’t reach the AI server at ${new URL(server.baseUrl).host}. Check that it’s running and that the address is right.`
-    )
+    const unreachable = `Can’t reach the AI server at ${new URL(server.baseUrl).host}.`
+    // What macOS answers for a device on the local network until the reader allows the app.
+    if (process.platform === 'darwin' && (error as { cause?: { code?: string } }).cause?.code === 'EHOSTUNREACH')
+      throw new Error(
+        `${unreachable} If macOS asks to let Open Bible Study find devices on your network, choose Allow, then try again. ` +
+          'You can also turn it on in System Settings → Privacy & Security → Local Network. ' +
+          'If it’s already on, check that the server is running and that the address is right.'
+      )
+    throw new Error(`${unreachable} Check that it’s running and that the address is right.`)
   }
   if (!res.ok) throw await failure(res)
   return res

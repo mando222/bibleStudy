@@ -145,6 +145,21 @@ describe('connecting', () => {
     await expect(ai.connect(page.address)).rejects.toThrow(`Can’t reach the AI server at ${page.address}`)
     expect((await ai.status()).state).toBe('none')
   })
+  it('points to the network permission when macOS holds the connection back', async () => {
+    const ai = await load()
+    const blocked = Object.assign(new TypeError('fetch failed'), { cause: { code: 'EHOSTUNREACH' } })
+    vi.stubGlobal('fetch', vi.fn(async () => { throw blocked }))
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
+    try {
+      Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' })
+      await expect(ai.connect('ai.test:8080')).rejects.toThrow('Privacy & Security → Local Network')
+      Object.defineProperty(process, 'platform', { ...platform, value: 'win32' })
+      await expect(ai.connect('ai.test:8080')).rejects.toThrow('Check that it’s running and that the address is right.')
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+      vi.unstubAllGlobals()
+    }
+  })
   it('accepts a server that chats without listing models', async () => {
     const server = await aiServer((call, res) => {
       if (call.path.endsWith('/models')) json(res, {}, 404)

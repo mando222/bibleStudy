@@ -137,8 +137,11 @@ To connect:
 
 The app picks a model from those the server offers. The gear at the top of the
 assistant, or **AI assistant** in **Settings**, lets you choose another one or change
-servers. On a Mac, allow the app
-to find devices on your local network if macOS asks.
+servers.
+
+On a Mac, choose **Allow** if macOS asks to let the app find devices on your local
+network, then choose **Connect** again. If the app still can't reach a server at home,
+turn on Open Bible Study in **System Settings → Privacy & Security → Local Network**.
 
 **What is sent.** Your questions go to the server you connect, along with the
 passages, notes and parts of added documents used to answer them. Nothing is sent
