@@ -14,9 +14,14 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.7.0] - 2026-12-27
+
 ### Added
 
 - **A 30-day Greek course** in Learn, on desktop and Android. It starts with the letters and John 1:1, and by the end you have read John 1:1–18, passages from John 1, 3, 14 and 15, and all of 1 John in Greek. Each day has a warm-up, short notes in plain English, new words, a reading and a check. You work out each line first and then uncover the English. Words and lines you miss come back in later warm-ups, and the 249 course words join your Vocabulary reviews. A “day” is one lesson, so go at your own speed. The earlier Greek and Hebrew lessons are still there under Grammar.
+- **Import SWORD Bibles**, on desktop and Android. Choose the module’s .zip file where you already import MySword and e-Sword modules. You get the verses without footnotes, editors’ headings or closing notes. Psalm titles stay, at the start of verse 1. Which translations you import is up to you. Modules locked by their publisher, and modules that follow a verse numbering other than the King James or New Revised Standard one, do not open yet, and the app tells you so.
 - **Copy verse** on desktop. Click a verse number and choose Copy verse to copy its text with the reference and translation.
 - **Previous and next chapter buttons** above the text and in the interlinear on desktop. Each names the chapter it opens, and they follow canonical or chronological order.
 - **Text size** on desktop, in Reading display and in Settings. It applies to every translation and to the interlinear.
@@ -24,6 +29,7 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 ### Changed
 
+- The import screens now explain which Bible modules you can import. Modules installed through e-Sword or MySword are often locked to that program and will not open here, and the ESV, NASB and NKJV are not included because they are copyrighted. Android now shows this too.
 - Closing a verse’s menu now saves the note you were writing, however you close it. Discard draft still throws the words away, and clearing a saved note never deletes it.
 - Removing an imported translation keeps your highlights in it, and they return if you import the same translation again, on desktop and Android. Desktop now asks before removing one, as Android already did.
 
