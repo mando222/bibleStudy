@@ -258,7 +258,7 @@ export interface AiStatus {
   config: AiConfig
   hasApiKey: boolean // the key itself never leaves the main process
   keySaved: boolean // false when this computer can't store it safely, so it lasts until the app closes
-  oldModelBytes: number // disk space used by models the app downloaded before 0.8.0
+  oldModelBytes: number // disk space used by models the app downloaded before 0.7.1
 }
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'

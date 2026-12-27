@@ -14,6 +14,10 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 ## [Unreleased]
 
+_Nothing yet._
+
+## [0.7.1] - 2026-12-27
+
 ### Added
 
 - **Connect the assistant to your own AI server**, on desktop. Enter the address of a server on your computer or network, such as Ollama, LM Studio or llama.cpp, or of an online service with an OpenAI-compatible API, and add a key if it needs one. The app finds the models it offers. Your operating system encrypts the key, and study backups leave it out. On a Mac, choose Allow when macOS asks to let the app find devices on your network. The app waits for your answer, then connects by itself.
