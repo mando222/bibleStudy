@@ -4,7 +4,6 @@ import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 import TextSize from '../src/renderer/src/components/TextSize'
 import ThemeSelect, { ThemeButtons } from '../src/renderer/src/components/ThemeSelect'
-import TopBar from '../src/renderer/src/components/TopBar'
 import { useTheme } from '../src/renderer/src/hooks/useTheme'
 import { textScales, useAppStore } from '../src/renderer/src/store/useAppStore'
 
@@ -42,27 +41,6 @@ it('remembers the e-ink choice and removes its document styles when the reader s
     await act(async () => root.unmount())
     html.style.removeProperty('color-scheme')
   }
-})
-
-it('returns from dark to the reader’s own daytime theme, including one saved before that was remembered', async () => {
-  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-  const container = document.createElement('div')
-  const root = createRoot(container)
-  const press = () => act(async () => container.querySelector<HTMLButtonElement>('[title^="Switch to"]')!.click())
-  const { merge } = useAppStore.persist.getOptions()
-  try {
-    useAppStore.setState(merge!({ theme: 'eink' }, useAppStore.getInitialState()), true)
-    await act(async () => root.render(createElement(TopBar)))
-    await press()
-    expect(useAppStore.getState().theme).toBe('dark')
-    expect(container.querySelector('[title="Switch to E-ink theme"]')).not.toBeNull()
-    await press()
-    expect(useAppStore.getState().theme).toBe('eink')
-    await act(async () => useAppStore.getState().setTheme('light'))
-    await press()
-    await press()
-    expect(useAppStore.getState().theme).toBe('light')
-  } finally { await act(async () => root.unmount()) }
 })
 
 it('switches between light, dark and E-ink from Settings', async () => {

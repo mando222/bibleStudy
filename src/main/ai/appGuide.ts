@@ -87,9 +87,9 @@ export const APP_GUIDE: GuideSection[] = [
   },
   {
     // Not "light" or "dark": a question about either in the Bible would bring this up.
-    title: "Switch the display theme",
+    title: "Switch the display mode",
     keywords: "theme eink mode appearance",
-    body: "Select the gear in the top toolbar to open Settings, then choose Light, Dark or E-ink beside Theme. The sun or moon button in the toolbar also switches to the dark theme and back."
+    body: "Select the gear in the top toolbar to open Settings, then choose Light, Dark or E-ink beside Display mode. On Android, open the settings gear and use Display theme."
   },
   {
     title: "Choose what the reader shows",

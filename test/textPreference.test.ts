@@ -44,6 +44,12 @@ it('reorders texts from global Settings, remembers them and resets the order ind
   }
   try {
     await act(async () => root.render(createElement(Fragment, {}, createElement(TopBar), createElement(SettingsDialog, { updates: { update: null, onChecked() {}, onViewUpdate() {} } }))))
+    // Light, dark and E-ink are chosen in Settings and nowhere else.
+    expect([...host.querySelectorAll('header button')].some(b => /dark|light|e-ink/i.test(b.getAttribute('title') ?? ''))).toBe(false)
+    await openPage('Display')
+    await click('[aria-label="Display mode"] button[title="Dark mode"]')
+    expect(useAppStore.getState().theme).toBe('dark')
+    await act(async () => { useAppStore.getState().setSettingsOpen(false) })
     await openPage('Original texts')
     expect(host.querySelector('dialog[open]')?.textContent).toContain('Preferred text order')
     expect(host.querySelector('dialog nav')?.textContent).toContain('Open Bible Study 1.2.3')

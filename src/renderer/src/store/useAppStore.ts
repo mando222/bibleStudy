@@ -86,8 +86,6 @@ interface AppState {
   returnFromAtlas: () => void
   theme: Theme
   setTheme: (theme: Theme) => void
-  /** The theme the toolbar button returns to after dark. */
-  dayTheme: Exclude<Theme, 'dark'>
   textScale: number
   setTextScale: (scale: number) => void
 
@@ -254,7 +252,6 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       theme: 'light',
-      dayTheme: 'light',
       textScale: 1,
       setTextScale: (textScale) => set({ textScale }),
       displayDefaults: plainDisplay,
@@ -283,7 +280,7 @@ export const useAppStore = create<AppState>()(
           ...(range ? { book: range.book, chapter: range.chapter, referenceEdition: range.edition, navigationRange: null,
             activeVerse: range.firstVerse ?? null, scrollToVerse: range.firstVerse ?? null } : {}) }
       }),
-      setTheme: (theme) => set(theme === 'dark' ? { theme } : { theme, dayTheme: theme }),
+      setTheme: (theme) => set({ theme }),
       activity: 'bible',
       setActivity: (activity) => set({ activity, profileOrigin: null, atlasTarget: null, atlasOrigin: null, focusPlaceId: null }),
       profileOrigin: null,
@@ -516,7 +513,6 @@ export const useAppStore = create<AppState>()(
           }
         }
         return { ...current, ...previous, displayDefaults: defaults, displayOverrides: overrides,
-          dayTheme: previous.dayTheme ?? (previous.theme === 'eink' ? 'eink' : 'light'),
           textScale: textScales.find(scale => scale === previous.textScale) ?? 1,
           sourceFormIds: normalizeSourceFormIds(previous.sourceFormIds),
           preferredTextOrder: normalizeTextPreference(previous.preferredTextOrder) }
@@ -539,7 +535,6 @@ export const useAppStore = create<AppState>()(
         : {}),
       partialize: (s) => ({
         theme: s.theme,
-        dayTheme: s.dayTheme,
         textScale: s.textScale,
         displayDefaults: s.displayDefaults,
         displayOverrides: s.displayOverrides,
