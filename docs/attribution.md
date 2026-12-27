@@ -91,8 +91,8 @@ The 0.4.0 word index uses the [July 18 snapshot of STEPBible](https://github.com
 ## Not bundled (copyrighted)
 
 - **NKJV** © Thomas Nelson, and **NASB** © The Lockman Foundation, are proprietary and are **not**
-  included. A future importer will let users load their own licensed copies (SWORD/MySword/e-Sword
-  modules).
+  included. People can import SWORD, MySword or e-Sword modules of their own, which stay on their
+  device.
 
 ---
 

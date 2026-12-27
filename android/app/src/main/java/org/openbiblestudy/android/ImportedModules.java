@@ -13,11 +13,14 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.text.Normalizer;
 import java.util.*;
 import java.util.regex.Pattern;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 
 final class ImportedModules {
     private final SQLiteConnection db;
@@ -111,6 +114,7 @@ final class ImportedModules {
         try (InputStream in = store.context.getAssets().open("htmlEntities.json")) {
             named = new JSONObject(read(in));
         }
+        if (isZip(file)) return importSword(file, named, store);
         try (SQLiteConnection src = new BundledSQLiteDriver().open(file.getPath(), 1)) {
             exec(src, "PRAGMA trusted_schema=OFF");
             String table = null, text = null;
@@ -157,78 +161,96 @@ final class ImportedModules {
                             dir = "rtl";
                     }
             }
-            final String title = name, direction = dir, abbrBase = abbr.isEmpty() ? name : abbr;
-            final String abbreviation = abbrBase.substring(0, Math.min(8, abbrBase.length()));
+            final String abbrBase = abbr.isEmpty() ? name : abbr;
             final String select = "SELECT Book,Chapter,Verse," + text + " FROM " + table;
-            return store.transaction(
-                    () -> {
-                        String removed = removedId(abbreviation, title);
-                        final String id = removed == null ? "imp_" + UUID.randomUUID() : removed;
-                        if (removed != null) exec(db, "DELETE FROM user_meta WHERE key=?", REMOVED + id);
-                        exec(
-                                db,
-                                "INSERT INTO imported_translations VALUES(?,?,?,?,?)",
-                                id,
-                                abbreviation,
-                                title,
-                                direction,
-                                System.currentTimeMillis());
-                        try (SQLiteStatement source = src.prepare(select);
-                                SQLiteStatement put =
-                                        db.prepare(
-                                                "INSERT OR REPLACE INTO imported_verses"
-                                                        + " VALUES(?,?,?,?,?)")) {
-                            while (source.step()) {
-                                int book = (int) source.getLong(0);
-                                if (book < 1 || book > books.length()) continue;
-                                long chapter = parseReference(source, 1),
-                                        verse = parseReference(source, 2);
-                                if (chapter < 1 || verse < 1 || source.getColumnType(3) != 3)
-                                    throw new IOException(
-                                            "Invalid chapter, verse or text in the Bible module.");
-                                String plain = verseText(source.getText(3), named, books.getString(book - 1) + " " + chapter + ":" + verse);
-                                if (plain.isEmpty()) continue;
-                                put.bindText(1, id);
-                                put.bindText(2, books.getString(book - 1));
-                                put.bindLong(3, chapter);
-                                put.bindLong(4, verse);
-                                put.bindText(5, plain);
-                                put.step();
-                                put.reset();
-                            }
-                        }
-                        int count =
-                                Integer.parseInt(
-                                        scalar(
-                                                db,
-                                                "SELECT count(*) FROM imported_verses WHERE"
-                                                        + " translation_id=?",
-                                                id));
-                        if (count == 0)
-                            throw new IOException("No readable verses found in this module.");
-                        return new JSObject()
-                                .put("id", id)
-                                .put("abbrev", abbreviation)
-                                .put("name", title)
-                                .put("direction", direction)
-                                .put("verseCount", count);
-                    });
+            return save(store, abbrBase.substring(0, Math.min(8, abbrBase.length())), name, dir, verses -> {
+                try (SQLiteStatement source = src.prepare(select)) {
+                    while (source.step()) {
+                        int number = (int) source.getLong(0);
+                        if (number < 1 || number > books.length()) continue;
+                        String book = books.getString(number - 1);
+                        int chapter = parseReference(source, 1), verse = parseReference(source, 2);
+                        if (source.getColumnType(3) != 3)
+                            throw new IOException("Invalid chapter, verse or text in the Bible module.");
+                        verses.add(book, chapter, verse,
+                                decode(ModuleMarkup.strip(source.getText(3)), named, book + " " + chapter + ":" + verse));
+                    }
+                }
+            });
         }
     }
 
-    private static long parseReference(SQLiteStatement source, int column) throws IOException {
+    private static boolean isZip(File file) throws IOException {
+        try (InputStream in = new FileInputStream(file)) {
+            return in.read() == 'P' && in.read() == 'K' && in.read() == 3 && in.read() == 4;
+        }
+    }
+
+    private JSObject importSword(File file, JSONObject named, PersonalStore store) throws Exception {
+        JSONArray kjvVerses;
+        try (InputStream in = store.context.getAssets().open("kjvVerses.json")) {
+            kjvVerses = new JSONArray(read(in));
+        }
+        SwordModule module;
+        try (ZipFile zip = new ZipFile(file)) {
+            module = new SwordModule(zip, kjvVerses);
+        } catch (ZipException e) {
+            throw new IOException("This zip file is damaged or incomplete.", e);
+        }
+        return save(store, module.abbreviation, module.title, module.rightToLeft ? "rtl" : "ltr",
+                verses -> module.read((book, chapter, verse, text) ->
+                        verses.add(book, chapter, verse, decode(text, named, book + " " + chapter + ":" + verse))));
+    }
+
+    private interface Source {
+        void read(SwordModule.Verses verses) throws Exception;
+    }
+
+    /** Save a module as a new translation, or leave everything as it was if any verse cannot be read. */
+    private JSObject save(PersonalStore store, String abbreviation, String title, String direction, Source source)
+            throws Exception {
+        return store.transaction(() -> {
+            String removed = removedId(abbreviation, title);
+            final String id = removed == null ? "imp_" + UUID.randomUUID() : removed;
+            if (removed != null) exec(db, "DELETE FROM user_meta WHERE key=?", REMOVED + id);
+            exec(db, "INSERT INTO imported_translations VALUES(?,?,?,?,?)",
+                    id, abbreviation, title, direction, System.currentTimeMillis());
+            try (SQLiteStatement put = db.prepare("INSERT OR REPLACE INTO imported_verses VALUES(?,?,?,?,?)")) {
+                source.read((book, chapter, verse, text) -> {
+                    if (text.isEmpty()) return;
+                    put.bindText(1, id);
+                    put.bindText(2, book);
+                    put.bindLong(3, chapter);
+                    put.bindLong(4, verse);
+                    put.bindText(5, text);
+                    put.step();
+                    put.reset();
+                });
+            }
+            int count = Integer.parseInt(
+                    scalar(db, "SELECT count(*) FROM imported_verses WHERE translation_id=?", id));
+            if (count == 0) throw new IOException("No readable verses found in this module.");
+            return new JSObject()
+                    .put("id", id)
+                    .put("abbrev", abbreviation)
+                    .put("name", title)
+                    .put("direction", direction)
+                    .put("verseCount", count);
+        });
+    }
+
+    private static int parseReference(SQLiteStatement source, int column) throws IOException {
         String input = source.getText(column);
         try {
             long result = Long.parseLong(input);
-            if (result > 0 && result <= Integer.MAX_VALUE) return result;
+            if (result > 0 && result <= Integer.MAX_VALUE) return (int) result;
         } catch (NumberFormatException ignored) {
             // Continue to the user-facing module error below.
         }
         throw new IOException("The Bible module contains an invalid chapter or verse number.");
     }
 
-    private static String verseText(String source, JSONObject named, String reference) throws IOException {
-        String plain = ModuleMarkup.strip(source);
+    private static String decode(String plain, JSONObject named, String reference) throws IOException {
         // Decode entities only after stripping actual module markup. A published escaped
         // angle bracket is part of the verse and must survive the formatting pass.
         java.util.regex.Matcher entities = ENTITIES.matcher(plain);

@@ -53,6 +53,13 @@ export const STUDY_DATA: Source[] = [
   { what: 'Kingdoms overlay', detail: 'Hand-drawn approximate empire extents for the map time slider', license: 'CC0 — this project', url: 'https://github.com/mando222/bibleStudy/blob/main/data-pipeline/assets/regions.geojson' }
 ]
 
+/** Shown beside every Import button, on desktop and Android. */
+export const IMPORT_NOTICE =
+  'Choose a SWORD (.zip), MySword (.mybible) or e-Sword (.bblx, .bbli) Bible module. ' +
+  'Which translations you import is up to you, and so is making sure you have the right to use them. ' +
+  'The ESV, NASB and NKJV are copyrighted, so they are not included here. ' +
+  'Modules installed through e-Sword or MySword are often locked to that program and cannot be imported.'
+
 export const LEARN: Source[] = [
   { what: '30-day Greek course', detail: 'Original lessons, word lists, line-by-line English and questions for readings in John and all of 1 John', license: 'Lessons and English lines: MIT — this project · Greek readings: STEPBible TAGNT (CC BY 4.0)', url: 'https://github.com/STEPBible/STEPBible-Data' },
   { what: 'Greek grammar course', detail: 'Original "read real Greek early" lessons; readings rendered from the tagged Greek NT', license: 'Lessons: this project · Greek readings: STEPBible TAGNT (CC BY 4.0)', url: 'https://github.com/STEPBible/STEPBible-Data' },

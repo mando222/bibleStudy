@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { KNOWN_FEATURE_TYPES } from '../src/shared/mapFeatures'
 import { readPrintedOrder } from '../data-pipeline/greekOrder'
+import kjvVerses from '../src/shared/moduleText/kjvVerses.json'
 import { COURSE_WORDS, GREEK_COURSE, bareGreek, courseLines, taughtWords } from '../src/shared/learn/course'
 // Load node:sqlite at runtime — Vite's static resolver doesn't yet know this new builtin.
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite')
@@ -31,6 +32,13 @@ suite('bible.sqlite integrity', () => {
     for (const [from, to] of [['KJV','JuliaSmith'], ['JuliaSmith','KJV']]) {
       expect(all(`${refs} EXCEPT ${refs} LIMIT 1`, from, to)).toEqual([])
     }
+  })
+
+  it('counts the same verses as the KJV when it places the verses of a SWORD module', () => {
+    const counts = all(`SELECT v.book_id book, max(v.verse) verses FROM verses v JOIN books b ON b.id = v.book_id
+      WHERE v.translation_id='KJV' GROUP BY v.book_id, v.chapter ORDER BY b.sort_order, v.chapter`)
+    expect((kjvVerses as [string, number[]][]).flatMap(([book, chapters]) => chapters.map((verses) => ({ book, verses }))))
+      .toEqual(counts.map((row) => ({ ...row })))
   })
 
   it('KJV John 1:1 reads correctly', () => {

@@ -96,18 +96,18 @@ export function registerIpc(): void {
   ipcMain.handle('user:importTranslation', async (e) => {
     const win = BrowserWindow.fromWebContents(e.sender) ?? undefined
     const res = await dialog.showOpenDialog(win!, {
-      title: 'Import a Bible module (MySword / e-Sword)',
+      title: 'Import a Bible module (SWORD, MySword or e-Sword)',
       properties: ['openFile'],
       filters: [
         {
           name: 'Bible modules',
-          extensions: ['mybible', 'bbl', 'bblx', 'bbli', 'sqlite', 'sqlite3', 'db', 'SQLite3']
+          extensions: ['zip', 'mybible', 'bbl', 'bblx', 'bbli', 'sqlite', 'sqlite3', 'db', 'SQLite3']
         },
         { name: 'All files', extensions: ['*'] }
       ]
     })
     if (res.canceled || !res.filePaths[0]) return null
-    return user.importFromSqlite(res.filePaths[0])
+    return user.importModule(res.filePaths[0])
   })
   ipcMain.handle('user:deleteImportedTranslation', (_e, id: string) => user.deleteImported(id))
 

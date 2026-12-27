@@ -161,6 +161,7 @@ it('refreshes the installed bubbles after an import and requires confirmation be
   Object.assign(window.api, { importTranslation, deleteImportedTranslation, listTranslations })
   const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
   await act(async () => root.render(createElement(Fragment, null, picker(), createElement(ImportedTranslationManager))))
+  expect(host.textContent).toContain('cannot be imported')
   await click('Import a Bible module…')
   expect(importTranslation).toHaveBeenCalledOnce()
   expect(button('My imported Bible (imp_local)')).toBeTruthy()

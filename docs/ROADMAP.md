@@ -21,7 +21,7 @@ we start it.
 - **AI assistant (opt-in)** — bundled in-process model (node-llama-cpp) with **Fast/Balanced/Quality
   tiers** (Llama-3.2-1B / 3B / Qwen2.5-7B), auto-download, grounded Bible Q&A, low-temp + strict
   grounding; **RAG** over the verse corpus + user documents (sqlite-vec), document manager.
-- **Extensibility** — import-your-own translation (MySword/e-Sword); About/Credits attribution.
+- **Extensibility** — import-your-own translation (SWORD/MySword/e-Sword); About/Credits attribution.
 - **Distribution** — macOS / Windows / Linux installers via electron-builder; **version-driven
   releases** (bump `package.json` → CI builds + publishes a GitHub Release with notes); app icon;
   data preserved across updates (user.sqlite migration scaffold).

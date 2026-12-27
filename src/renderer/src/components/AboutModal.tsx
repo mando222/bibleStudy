@@ -1,6 +1,6 @@
 import ModalDialog from './ModalDialog'
 import { useEffect, useState } from 'react'
-import { TRANSLATIONS, ORIGINALS, DERIVED, STUDY_DATA, LEARN, type Source } from '@shared/dataCredits'
+import { TRANSLATIONS, ORIGINALS, DERIVED, STUDY_DATA, LEARN, IMPORT_NOTICE, type Source } from '@shared/dataCredits'
 import type { UpdateInfo } from '@shared/types'
 import { useAppStore } from '@/store/useAppStore'
 import StudyBackupControls from './StudyBackupControls'
@@ -97,7 +97,7 @@ export default function AboutModal({ update, onChecked, onViewUpdate }: UpdateCo
           </Section>
 
           <p className="mt-5 text-xs text-faint">
-            NKJV and NASB are copyrighted and are not included. Corrections to CC-BY data should go
+            The ESV, NASB and NKJV are copyrighted and are not included. Corrections to CC-BY data should go
             upstream to the respective projects.
           </p>
         </div>
@@ -160,9 +160,7 @@ export function LibrarySettings({ update, onChecked, onViewUpdate }: UpdateContr
               <div>
                 <div className="text-sm font-medium text-ink">Your translations</div>
                 <div className="text-xs text-muted">
-                  Load a module you legally own — MySword (.mybible) or e-Sword (.bblx/.bbli). NKJV
-                  and NASB are copyrighted, so import a copy you own (we can&rsquo;t bundle or
-                  download them).
+                  {IMPORT_NOTICE}
                 </div>
               </div>
               <button
@@ -174,9 +172,11 @@ export function LibrarySettings({ update, onChecked, onViewUpdate }: UpdateContr
               </button>
             </div>
             <div className="mt-2 text-xs text-faint">
-              Where to get them (you must own a copy):{' '}
+              Publishers:{' '}
               <LinkBtn url="https://www.lockman.org">NASB · Lockman</LinkBtn> ·{' '}
-              <LinkBtn url="https://www.thomasnelsonbibles.com">NKJV · Thomas Nelson</LinkBtn> ·{' '}
+              <LinkBtn url="https://www.thomasnelsonbibles.com">NKJV · Thomas Nelson</LinkBtn>
+              <br />
+              Programs that use these files:{' '}
               <LinkBtn url="https://www.e-sword.net">e-Sword</LinkBtn> ·{' '}
               <LinkBtn url="https://www.mysword.info">MySword</LinkBtn>
             </div>

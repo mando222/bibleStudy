@@ -12,7 +12,11 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 import static org.junit.Assert.*;
 import static org.openbiblestudy.android.PersonalStore.*;
 
@@ -66,6 +70,75 @@ public final class ModuleImportTest {
             for (int index = 0; index < texts.length; index++)
                 assertEquals(cases.getJSONArray(index).getString(1), verses.getJSONObject(index).getString("text"));
         });
+    }
+
+    /** The desktop importer reads the same modules in test/swordImport.test.ts. */
+    @Test public void readsSwordModulesAtTheirOwnReferences() throws Exception {
+        Context assets = InstrumentationRegistry.getInstrumentation().getContext();
+        JSONObject samples;
+        try (InputStream in = assets.getAssets().open("sword.json")) {
+            samples = new JSONObject(read(in));
+        }
+        assertTrue(samples.length() > 0);
+        withStore((context, store) -> {
+            for (Iterator<String> names = samples.keys(); names.hasNext(); ) {
+                String name = names.next();
+                JSONObject sample = samples.getJSONObject(name);
+                File module = File.createTempFile("sword-", ".sqlite", context.getCacheDir());
+                try {
+                    try (InputStream in = assets.getAssets().open(name); FileOutputStream out = new FileOutputStream(module)) {
+                        copy(in, out);
+                    }
+                    JSONObject imported = store.imports.importFile(module, name, new JSONArray(), store);
+                    JSONArray expected = sample.getJSONArray("verses");
+                    assertEquals(sample.getString("title"), imported.getString("name"));
+                    assertEquals(sample.getString("abbrev"), imported.getString("abbrev"));
+                    assertEquals(sample.getString("direction"), imported.getString("direction"));
+                    assertEquals(expected.length(), imported.getInt("verseCount"));
+                    for (int index = 0; index < expected.length(); index++) {
+                        JSONArray verse = expected.getJSONArray(index);
+                        assertEquals(verse.getString(0) + " " + verse.getInt(1) + ":" + verse.getInt(2),
+                                verse.getString(4), StudyLibrary.scalar(store.db,
+                                        "SELECT text FROM imported_verses WHERE translation_id=? AND book_id=? AND chapter=? AND verse=?",
+                                        imported.getString("id"), verse.getString(0), verse.getInt(1), verse.getInt(2)));
+                    }
+                } finally {
+                    module.delete();
+                }
+            }
+        });
+    }
+
+    @Test public void saysWhyASwordModuleCannotBeImported() throws Exception {
+        String bible = "[Tiny]\nDataPath=./modules/texts/ztext/tiny/\nModDrv=zText\nCompressType=ZIP\n";
+        withStore((context, store) -> {
+            refuses(context, store, "locked by its publisher", bible + "CipherKey=\n");
+            refuses(context, store, "locked by its publisher", bible + "CipherKey=1234abcd5678efgh\n");
+            refuses(context, store, "Synodal verse numbering", bible + "Versification=Synodal\n");
+            refuses(context, store, "not a Bible", "[Notes]\nModDrv=zCom\n");
+            refuses(context, store, "damaged or incomplete", bible);
+            refuses(context, store, "several SWORD modules", bible, bible);
+            refuses(context, store, "not a SWORD module");
+            assertEquals("0", StudyLibrary.scalar(store.db, "SELECT count(*) FROM imported_translations"));
+        });
+    }
+
+    private static void refuses(Context context, PersonalStore store, String reason, String... configs) throws Exception {
+        File module = File.createTempFile("sword-", ".sqlite", context.getCacheDir());
+        try {
+            try (ZipOutputStream zip = new ZipOutputStream(new FileOutputStream(module))) {
+                zip.putNextEntry(new ZipEntry("readme.txt"));
+                for (int index = 0; index < configs.length; index++) {
+                    zip.putNextEntry(new ZipEntry("mods.d/module" + index + ".conf"));
+                    zip.write(configs[index].getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            Exception error = assertThrows(Exception.class,
+                    () -> store.imports.importFile(module, "module.zip", new JSONArray(), store));
+            assertTrue(error.getMessage(), error.getMessage().contains(reason));
+        } finally {
+            module.delete();
+        }
     }
 
     @Test public void highlightsReturnWithTheTranslationTheyMark() throws Exception {

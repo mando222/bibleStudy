@@ -96,9 +96,9 @@ export const APP_GUIDE: GuideSection[] = [
     body: "Toggle chronological order in the navigation pane to reorder the books by approximate historical sequence instead of the standard canonical order. This changes only the reading order."
   },
   {
-    title: "Add your own translation (e.g. NKJV or NASB)",
-    keywords: "import translation nkjv nasb module mysword esword own copy copyright licensed",
-    body: "Copyrighted translations like the NKJV and NASB can't be bundled, but you can import a copy you own (MySword or e-Sword modules) from the library/settings, and it will appear alongside the built-in translations. If you remove one, your highlights in it are kept and return when you import it again."
+    title: "Add your own translation (e.g. ESV, NASB or NKJV)",
+    keywords: "import translation esv nkjv nasb module sword crosswire zip mysword esword own copy copyright licensed locked",
+    body: "Copyrighted translations such as the ESV, NASB and NKJV are not included. You can import a SWORD, MySword or e-Sword Bible module. Which translations you import is up to you, and so is making sure you have the right to use them. On desktop, open About, find Your translations and choose Import. On Android, open the translation list and choose Manage imported translations. The module then appears alongside the built-in translations. Choose a SWORD module as its .zip file. If your browser unpacked it into a folder, compress that folder and choose the new .zip file. Modules installed through e-Sword or MySword are often locked to that program, and a locked module cannot be imported. If you remove one, your highlights in it are kept and return when you import it again."
   },
   {
     title: "Use the study assistant",

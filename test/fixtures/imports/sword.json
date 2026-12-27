@@ -1,0 +1,41 @@
+{
+  "sword-ztext.zip": {
+    "conf": [
+      "[SampleOSIS]", "DataPath=./modules/texts/ztext/sampleosis/", "ModDrv=zText", "BlockType=BOOK", "CompressType=ZIP",
+      "SourceType=OSIS", "Encoding=UTF-8", "OSISqToTick=false", "Lang=en", "Description=Sample  OSIS Bible",
+      "About=Made-up verses for testing \\", "Description=Not the name"
+    ],
+    "title": "Sample OSIS Bible",
+    "abbrev": "SampleOS",
+    "direction": "ltr",
+    "verses": [
+      ["Gen", 1, 1, "<title type=\"section\">The sample heading</title><w lemma=\"strong:H07225\" morph=\"strongMorph:TH8804\">In the beginning</w> <w lemma=\"strong:H0430\">God</w><note type=\"study\">Or <hi type=\"italic\">a god</hi><note>inner</note> here</note> made the sky.", "In the beginning God made the sky."],
+      ["Gen", 1, 2, "<milestone type=\"x-p\" marker=\"¶\"/>The earth <transChange type=\"added\">was</transChange> empty<lb/>and dark &amp; still.", "The earth was empty and dark & still."],
+      ["Gen", 2, 1, "The <divineName>Lord’s &amp; God</divineName> work <q marker=\"“\" sID=\"a\"/>ended<q marker=\"”\" eID=\"a\"/>.", "The LORD’s & GOD work “ended”."],
+      ["Ps", 3, 1, "<title type=\"psalm\" canonical=\"true\">A song of David.</title><lg><l>Many rise,</l><l>many fall.</l></lg>", "A song of David. Many rise, many fall."],
+      ["Ps", 119, 9, "<title canonical=\"true\" type=\"acrostic\"><foreign xml:lang=\"hbo\">ב BETH.</foreign></title> <w lemma=\"strong:H05288\">How shall</w> it be? The <divineName>Lord&#8217;s</divineName> way.", "How shall it be? The LORD’s way."],
+      ["Mal", 4, 6, "The last verse before Matthew.", "The last verse before Matthew."],
+      ["Matt", 1, 1, "<chapter osisID=\"Matt.1\"/>The first verse after Malachi.", "The first verse after Malachi."],
+      ["John", 3, 16, "<q who=\"Jesus\" marker=\"\">For <w lemma=\"strong:G2316\">God</w> so loved</q> <q who=\"Jesus\">the world</q>, 3 &lt; 4.", "For God so loved the world, 3 < 4."],
+      ["Rom", 16, 27, "Amen.<chapter eID=\"a\" osisID=\"Rom.16\"/> <div osisID=\"Rom.c\" type=\"colophon\"><w lemma=\"strong:G1125\">Written</w> to the sample readers.</div>", "Amen."],
+      ["3John", 1, 14, "Peace to you.", "Peace to you."],
+      ["Rev", 22, 21, "Grace to all. ἀμήν", "Grace to all. ἀμήν"]
+    ]
+  },
+  "sword-rawtext.zip": {
+    "conf": [
+      "[SampleThML]", "DataPath=./modules/texts/rawtext/samplethml", "ModDrv=RawText", "SourceType=ThML",
+      "Versification=NRSV", "Direction=RtoL", "Abbreviation=STM", "Description=Café Sample Bible"
+    ],
+    "latin1": true,
+    "title": "Café Sample Bible",
+    "abbrev": "STM",
+    "direction": "rtl",
+    "verses": [
+      ["3John", 1, 15, "<div class=\"sechead\">Farewell</div>Greet the <i>café</i> friends<sync type=\"Strongs\" value=\"G5384\" />.", "Greet the café friends."],
+      ["Jude", 1, 1, "Jude,<note place=\"foot\">A note</note> a servant<scripRef passage=\"Jas 1:1\">James 1:1</scripRef>.", "Jude, a servant."],
+      ["Rev", 12, 18, "It stood<br />on the sand.", "It stood on the sand."],
+      ["Rev", 22, 21, "Grace to all.", "Grace to all."]
+    ]
+  }
+}

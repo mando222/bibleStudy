@@ -27,6 +27,7 @@
     "dist:linux": "electron-vite build && electron-builder --linux"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "node-llama-cpp": "^3.19.1",
     "pdf-parse": "^2.4.5",
     "react": "^18.3.1",
@@ -45,7 +46,6 @@
     "electron": "^43.0.0",
     "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
-    "fflate": "^0.8.2",
     "jsdom": "^29.1.1",
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",

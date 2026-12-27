@@ -16,6 +16,7 @@ describe('retrieveGuide', () => {
     const r = retrieveGuide('how do I import the NKJV')
     expect(r.length).toBeGreaterThan(0)
     expect(r[0].source).toBe('App guide')
+    expect(retrieveGuide('can I import the ESV from e-Sword')[0]?.text).toMatch(/locked module cannot be imported/)
   })
 
   it('stays out of ordinary Bible questions', () => {

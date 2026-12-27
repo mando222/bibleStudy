@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode,
 import { BOOK_BY_ID } from '@shared/books'
 import { chooseColumn, readingFeatures, speakerNotesHelp, type ReadingFeature } from '@shared/readingDisplay'
 import { mapPassage } from '@shared/passageMapping'
-import { studyDataCredits } from '@shared/dataCredits'
+import { IMPORT_NOTICE, studyDataCredits } from '@shared/dataCredits'
 import { readingEdition, useAppStore } from '@/store/useAppStore'
 import { studyStorageKey } from '@/lib/studyPreferences'
 import ThemeSelect from '@/components/ThemeSelect'
@@ -244,6 +244,7 @@ export function ImportedTranslationManager() {
       <button type="button" className="phone-button" disabled={busy} onClick={() => void manage()}>
         Import a Bible module…
       </button>
+      <p>{IMPORT_NOTICE}</p>
       {imported.length === 0 && <p>No imported translations installed.</p>}
       {imported.map((edition) => (
         <div key={edition.id} className="setting-row">

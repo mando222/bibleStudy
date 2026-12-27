@@ -2,13 +2,15 @@ import type { ReadingChapter } from '../../shared/types'
 import { studyProfile } from '../studyProfile'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
+import { closeSync, openSync, readFileSync, readSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import { BOOKS, BOOK_BY_ID } from '../../shared/books'
 import { schedule, newCard } from './srs'
 import { readPassage } from './passage'
 import type { ScripturePassage } from '../../shared/refs'
 import { searchImportedText } from './search'
-import htmlEntities from '../../shared/moduleText/htmlEntities.json'
+import { moduleText } from './moduleMarkup'
+import { readSwordModule, type ModuleVerse } from './swordModule'
 import type { SearchQuery, SearchResponse } from '../../shared/types'
 import type {
   ChapterRef,
@@ -289,89 +291,7 @@ export function listAllHighlights(): Highlight[] {
   ).map(mapHighlight)
 }
 
-// ---- Imported translations (user-owned NKJV/NASB etc. from MySword/e-Sword) ----
-
-// The same HTML5 named references (Python html.entities.html5) are bundled for Android.
-function decodeEntity(entity: string, name: string, reference: string): string {
-  if (Object.hasOwn(htmlEntities, name)) return htmlEntities[name as keyof typeof htmlEntities]
-  const numeric = /^#(?:[xX]([0-9a-fA-F]+)|(\d+))$/.exec(name)
-  if (numeric) {
-    const cp = Number.parseInt(numeric[1] ?? numeric[2], numeric[1] ? 16 : 10)
-    if ((cp === 9 || cp === 10 || cp === 13 || cp >= 32) && cp <= 0x10ffff &&
-        !(cp >= 0x7f && cp <= 0x9f) && !(cp >= 0xd800 && cp <= 0xdfff)) return String.fromCodePoint(cp)
-  }
-  throw new Error(`Cannot read the character reference ${entity} at ${reference}.`)
-}
-
-// Windows-1252 differs from Unicode only in this range (curly quotes, dashes, the euro sign).
-const cp1252 = '€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ'
-const rtfWords: Record<string, string> = {
-  par: ' ', line: ' ', tab: ' ', sect: ' ', page: ' ', cell: ' ', row: ' ',
-  emdash: '—', endash: '–', lquote: '‘', rquote: '’', ldblquote: '“', rdblquote: '”', bullet: '•'
-}
-const rtfNotText = new Set(['footnote', 'fonttbl', 'colortbl', 'stylesheet', 'info', 'pict'])
-
-/** e-Sword .bblx modules store Rich Text. Keep the printed words and drop the formatting codes.
- * Android's ModuleMarkup.java follows the same rules; test/fixtures/imports/markup.json checks both. */
-function rtfText(s: string): string {
-  if (!/\\(?:[a-z]|'[0-9a-f]{2}|[\\{}~*_-])/i.test(s)) return s
-  let out = ''
-  let depth = 0
-  let hidden = Infinity // group depth of a footnote or font table, whose content is not verse text
-  let fallback = 1 // characters printed after \uN for readers without Unicode
-  let skip = 0
-  const add = (text: string): void => {
-    const kept = [...text].slice(skip)
-    skip = Math.max(0, skip - [...text].length)
-    if (depth < hidden) out += kept.join('')
-  }
-  for (const [, hex, unicode, word, value, symbol, brace, text] of s.matchAll(
-    /\\'([0-9a-fA-F]{2})|\\u(-?\d+) ?|\\([a-z]+)(-?\d+)? ?|\\([^a-z])|([{}])|([^\\{}]+)/g
-  )) {
-    if (hex) {
-      const code = Number.parseInt(hex, 16)
-      add(code >= 0x80 && code <= 0x9f ? cp1252[code - 0x80] : String.fromCharCode(code))
-    } else if (unicode) {
-      skip = 0
-      add(String.fromCharCode(Number(unicode) & 0xffff))
-      skip = fallback
-    } else if (word) {
-      if (word === 'uc') fallback = Math.max(0, Number(value ?? 1))
-      else if (rtfNotText.has(word) && depth) hidden = Math.min(hidden, depth)
-      else if (rtfWords[word]) add(rtfWords[word])
-    } else if (symbol) {
-      if (symbol === '*' && depth) hidden = Math.min(hidden, depth)
-      else if (/[\\{}]/.test(symbol)) add(symbol)
-      else if (symbol === '_') add('-')
-      else if (/[~\s]/.test(symbol)) add(' ')
-    } else if (brace) {
-      skip = 0
-      if (brace === '{') depth++
-      else if (depth) {
-        if (depth <= hidden) hidden = Infinity
-        depth--
-      }
-    } else add(text)
-  }
-  return out
-}
-
-function moduleText(s: string, reference: string): string {
-  return rtfText(s)
-    // MySword/theWord paired tags close in a different letter case. Translators' notes (RF…Rf) and
-    // section titles (TS…Ts) are printed around the verse, not part of it.
-    .replace(/<RF(?:\s[^>]*)?>[\s\S]*?<Rf>/g, '')
-    .replace(/<TS\d?(?:\s[^>]*)?>[\s\S]*?<Ts>/g, ' ')
-    .replace(/<(?:C[ILM]|P[FI]\d*)>/g, ' ')
-    // MySword/e-Sword tags whose CONTENT is metadata, not verse text
-    // (<S>strong</S>, <m>morph</m>, <n>note</n>, <f>footnote</f>).
-    .replace(/<(S|m|n|f)>[\s\S]*?<\/\1>/gi, '')
-    .replace(/<\/?(?:br|p|div)\b[^>]*>/gi, ' ')
-    .replace(/<\/?[a-zA-Z][\w:-]*(?:\s[^<>]*)?\s*\/?>/g, '')
-    .replace(/&(#\w*|[a-zA-Z][a-zA-Z0-9]*);/g, (entity, name: string) => decodeEntity(entity, name, reference))
-    .replace(/\s+/g, ' ')
-    .trim()
-}
+// ---- Imported translations (the user's own SWORD, MySword or e-Sword modules) ----
 
 const removedImportKey = 'removed_import:'
 
@@ -383,6 +303,43 @@ function removedImport(d: DatabaseSync, abbrev: string, name: string): string | 
     .map((row) => ({ id: row.key.slice(removedImportKey.length), ...JSON.parse(row.value) }))
     .filter((row) => row.abbrev === abbrev && row.name === name)
     .sort((a, b) => b.removedAt - a.removedAt)[0]?.id
+}
+
+/** Save a module as a new translation, or leave everything as it was if any verse cannot be read. */
+function saveImport(title: string, abbrev: string, rtl: boolean, verses: Iterable<ModuleVerse>): ImportedTranslation {
+  const d = required()
+  const removed = removedImport(d, abbrev, title)
+  const id = removed ?? `imp_${randomUUID()}`
+  d.exec('BEGIN')
+  try {
+    if (removed) d.prepare('DELETE FROM user_meta WHERE key = ?').run(removedImportKey + removed)
+    d.prepare(
+      'INSERT OR REPLACE INTO imported_translations (id, abbrev, name, direction, added_at) VALUES (?,?,?,?,?)'
+    ).run(id, abbrev, title, rtl ? 'rtl' : 'ltr', Date.now())
+
+    const ins = d.prepare(
+      'INSERT OR REPLACE INTO imported_verses (translation_id, book_id, chapter, verse, text) VALUES (?,?,?,?,?)'
+    )
+    for (const { book, chapter, verse, text } of verses) if (text) ins.run(id, book, chapter, verse, text)
+    const count = Number(d.prepare('SELECT COUNT(*) AS n FROM imported_verses WHERE translation_id=?').get(id)?.n)
+    if (!count) throw new Error('No readable verses found in this module.')
+    d.exec('COMMIT')
+
+    return { id, abbrev, name: title, direction: rtl ? 'rtl' : 'ltr', verseCount: count }
+  } catch (err) {
+    d.exec('ROLLBACK')
+    throw err
+  }
+}
+
+/** Import the Bible module the user chose. A SWORD module is a zip; the others are SQLite files. */
+export function importModule(filePath: string): ImportedTranslation {
+  const start = Buffer.alloc(4)
+  const file = openSync(filePath, 'r')
+  try { readSync(file, start, 0, 4, 0) } finally { closeSync(file) }
+  if (start.toString('latin1') !== 'PK\x03\x04') return importFromSqlite(filePath)
+  const { title, abbrev, rtl, verses } = readSwordModule(readFileSync(filePath))
+  return saveImport(title, abbrev, rtl, verses)
 }
 
 /** Import a translation from a MySword/e-Sword SQLite module. Throws on unrecognized files. */
@@ -432,19 +389,7 @@ export function importFromSqlite(filePath: string): ImportedTranslation {
       .prepare(`SELECT Book AS b, Chapter AS c, Verse AS v, ${textCol} AS s FROM "${table}"`)
       .iterate()
 
-    const d = required()
-    const removed = removedImport(d, abbrev, title)
-    const id = removed ?? `imp_${randomUUID()}`
-    d.exec('BEGIN')
-    try {
-      if (removed) d.prepare('DELETE FROM user_meta WHERE key = ?').run(removedImportKey + removed)
-      d.prepare(
-        'INSERT OR REPLACE INTO imported_translations (id, abbrev, name, direction, added_at) VALUES (?,?,?,?,?)'
-      ).run(id, abbrev, title, rtl ? 'rtl' : 'ltr', Date.now())
-
-      const ins = d.prepare(
-        'INSERT OR REPLACE INTO imported_verses (translation_id, book_id, chapter, verse, text) VALUES (?,?,?,?,?)'
-      )
+    const verses = function* (): Generator<ModuleVerse> {
       for (const r of rows) {
         const book = BOOKS[Number(r.b) - 1]?.id
         if (!book) continue
@@ -453,19 +398,10 @@ export function importFromSqlite(filePath: string): ImportedTranslation {
         if (!Number.isSafeInteger(chapter) || chapter < 1 || !Number.isSafeInteger(verse) || verse < 1 || typeof r.s !== 'string') {
           throw new Error('Invalid verse in module. Check its chapter, verse number and text.')
         }
-        const text = moduleText(r.s, `${book} ${chapter}:${verse}`)
-        if (!text) continue
-        ins.run(id, book, chapter, verse, text)
+        yield { book, chapter, verse, text: moduleText(r.s, `${book} ${chapter}:${verse}`) }
       }
-      const count = Number(d.prepare('SELECT COUNT(*) AS n FROM imported_verses WHERE translation_id=?').get(id)?.n)
-      if (!count) throw new Error('No readable verses found in this module.')
-      d.exec('COMMIT')
-
-      return { id, abbrev, name: title, direction: rtl ? 'rtl' : 'ltr', verseCount: count }
-    } catch (err) {
-      d.exec('ROLLBACK')
-      throw err
     }
+    return saveImport(title, abbrev, rtl, verses())
   } finally {
     src.close()
   }

@@ -1,17 +1,19 @@
 package org.openbiblestudy.android;
 
 import java.math.BigInteger;
+import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Leaves the printed verse from a MySword or e-Sword module. Character references are decoded later.
- * Follows moduleText in src/main/db/user.ts; test/fixtures/imports/markup.json checks both.
+ * Leaves the printed verse from a SWORD, MySword or e-Sword module. Character references are decoded
+ * later. Follows src/main/db/moduleMarkup.ts; the files in test/fixtures/imports check both.
  */
 final class ModuleMarkup {
     // MySword/theWord paired tags close in a different letter case. Translators' notes (RF…Rf) and
@@ -55,12 +57,94 @@ final class ModuleMarkup {
     private ModuleMarkup() {}
 
     static String strip(String source) {
-        String text = new RichText().read(source);
+        return clean(new RichText().read(source));
+    }
+
+    /** SWORD modules name their markup in their settings. */
+    static String stripSword(String source, String sourceType, boolean quoteMarks) {
+        return clean(sourceType.matches("(?i)OSIS|ThML|TEI") ? xmlText(source, quoteMarks) : source);
+    }
+
+    private static String clean(String text) {
         text = NOTES.matcher(text).replaceAll("");
         text = TITLES.matcher(text).replaceAll(" ");
         text = BREAKS.matcher(text).replaceAll(" ");
         text = METADATA.matcher(text).replaceAll("");
         return TAG.matcher(BLOCK.matcher(text).replaceAll(" ")).replaceAll("");
+    }
+
+    private static final Pattern XML_PART =
+            Pattern.compile(
+                    "<(/?)([A-Za-z][\\w:-]*)((?:\\s(?:[^<>\"']|\"[^\"]*\"|'[^']*')*+)?)(/?)>|([^<]+|<)");
+    private static final Pattern ENTITY_OR_TEXT = Pattern.compile("&[^;\\s]*;|[^&]+");
+
+    private static String attribute(String tag, String name) {
+        Matcher found = Pattern.compile("\\s" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')",
+                Pattern.CASE_INSENSITIVE).matcher(tag);
+        if (!found.find()) return null;
+        return found.group(1) != null ? found.group(1) : found.group(2);
+    }
+
+    /** The printed verse from OSIS or ThML, the markup that SWORD modules use. */
+    private static String xmlText(String source, boolean quoteMarks) {
+        StringBuilder out = new StringBuilder();
+        // The note, heading or cross-reference being skipped, which is not verse text.
+        String hidden = null;
+        int depth = 0;
+        boolean divineName = false;
+        ArrayDeque<String> quotes = new ArrayDeque<>();
+        Matcher part = XML_PART.matcher(source);
+        while (part.find()) {
+            String text = part.group(5);
+            if (text != null) {
+                // OSIS writes the divine name as "Lord" and leaves the capitals to the reader.
+                if (hidden == null) out.append(divineName ? capitals(text) : text);
+                continue;
+            }
+            boolean closing = !part.group(1).isEmpty();
+            String name = part.group(2).toLowerCase(Locale.ROOT), attributes = part.group(3);
+            boolean empty = !part.group(4).isEmpty() || attributes.endsWith("/");
+            if (hidden != null) {
+                if (name.equals(hidden) && !empty) depth += closing ? -1 : 1;
+                if (depth == 0) hidden = null;
+            } else if (!closing && !empty && isHidden(name, attributes)) {
+                hidden = name;
+                depth = 1;
+                // A heading stands apart from the verse. A note sits inside a sentence.
+                if (name.matches("title|div|h\\d")) out.append(' ');
+            } else if (name.equals("divinename")) divineName = !closing && !empty;
+            else if (name.equals("q") && closing) out.append(quotes.isEmpty() ? "" : quotes.pop());
+            else if (name.equals("q") && (!empty || attributes.matches("(?s).*\\s[se]ID\\s*=.*"))) {
+                String mark = attribute(attributes, "marker"), level = attribute(attributes, "level");
+                if (mark == null) mark = !quoteMarks ? "" : level != null && level.matches("\\d*[02468]") ? "'" : "\"";
+                if (!empty) quotes.push(mark);
+                out.append(mark);
+            } else if (name.equals("milestone")) {
+                String type = attribute(attributes, "type"), marker = attribute(attributes, "marker");
+                if ("cQuote".equals(type)) out.append(marker == null ? "" : marker);
+                else if ("line".equals(type) || "x-p".equals(type)) out.append(' ');
+            } else if (name.matches("title|div|p|br|l|lg|lb|list|item|table|row|cell|head")) out.append(' ');
+        }
+        return out.toString();
+    }
+
+    private static boolean isHidden(String name, String attributes) {
+        if (name.matches("note|scripref|figure|h[1-6]")) return true;
+        // A Psalm's own title belongs to the text. Editors' headings do not, nor do the Hebrew letters
+        // above the parts of Psalm 119 or the notes on where each letter was written.
+        String type = attribute(attributes, "type");
+        if (name.equals("title")) return !"true".equals(attribute(attributes, "canonical")) || "acrostic".equals(type);
+        if (name.equals("div") && "colophon".equals(type)) return true;
+        String style = attribute(attributes, "class");
+        return name.equals("div") && style != null && style.toLowerCase(Locale.ROOT).matches("(?s).*(?:sechead|title).*");
+    }
+
+    /** LORD’s, as printed Bibles set it. Character references are decoded later, so they stay as they are. */
+    private static String capitals(String text) {
+        StringBuilder out = new StringBuilder();
+        Matcher part = ENTITY_OR_TEXT.matcher(text);
+        while (part.find()) out.append(part.group().startsWith("&") ? part.group() : part.group().toUpperCase(Locale.ROOT));
+        return out.toString().replaceAll("([’';])S\\b", "$1s");
     }
 
     /** e-Sword .bblx modules store Rich Text. Keep the printed words and drop the formatting codes. */
