@@ -7,6 +7,7 @@ import { BOOK_BY_ID } from '@shared/books'
 import { citationLabel, joinCitations } from '@shared/refs'
 import { SparkleIcon, SendIcon, FileIcon, SettingsIcon } from './icons'
 import AiServerSettings from './AiServerSettings'
+import NetworkPermission from './NetworkPermission'
 import LinkedScripture from './LinkedScripture'
 
 const withError = (reply: string, error: string): string => `${reply ? `${reply}\n\n` : ''}⚠️ ${error}`
@@ -143,8 +144,8 @@ export default function ChatDrawer(): JSX.Element {
 
   const showServer = useAppStore((s) => s.aiServerOpen)
   const setShowServer = useAppStore((s) => s.setAiServerOpen)
-  const refreshStatus = (): void => {
-    window.ai
+  const refreshStatus = async (): Promise<void> => {
+    await window.ai
       ?.status()
       .then(changeStatus)
       .catch(() => setStatus(null))
@@ -153,7 +154,7 @@ export default function ChatDrawer(): JSX.Element {
   // change the server too, so look again when they close.
   const settingsOpen = useAppStore((s) => s.settingsOpen)
   useEffect(() => {
-    if (open && !settingsOpen) refreshStatus()
+    if (open && !settingsOpen) void refreshStatus()
   }, [open, settingsOpen])
   const changeStatus = (next: AiStatus): void => {
     setStatus(next)
@@ -292,9 +293,13 @@ export default function ChatDrawer(): JSX.Element {
         </div>
       )}
       {status?.state === 'unreachable' && (
-        <div role="status" className="shrink-0 border-b border-line px-3 py-2 text-xs text-muted">
-          {status.error}{' '}
-          <button className="text-accent hover:underline" onClick={refreshStatus}>Try again</button>
+        <div className="shrink-0 border-b border-line px-3 py-2">
+          {status.networkBlocked ? <NetworkPermission retry={refreshStatus} /> : (
+            <p role="status" className="text-xs text-muted">
+              {status.error}{' '}
+              <button className="text-accent hover:underline" onClick={() => void refreshStatus()}>Try again</button>
+            </p>
+          )}
         </div>
       )}
 

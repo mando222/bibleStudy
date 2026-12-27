@@ -88,6 +88,7 @@ const ai: AiApi = {
   disconnect: () => aiCall('ai:disconnect'),
   setModels: (patch) => aiCall('ai:setModels', patch),
   removeOldModels: () => aiCall('ai:removeOldModels'),
+  openNetworkSettings: () => ipcRenderer.invoke('ai:openNetworkSettings'),
   chat: (conversationId, messages, grounding, extraContext, activeContext) =>
     ipcRenderer.invoke('ai:chat', conversationId, messages, grounding, extraContext, activeContext),
   stop: (conversationId) => ipcRenderer.invoke('ai:stop', conversationId),

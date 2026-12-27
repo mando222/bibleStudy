@@ -19,6 +19,9 @@ export class ServerError extends Error {
   }
 }
 
+/** macOS is keeping the app off the local network, or nothing is at that address. It doesn't say which. */
+export class NetworkBlockedError extends Error {}
+
 /** Turn what the reader typed into an address, accepting a bare host or a pasted endpoint. */
 export function serverAddress(input: string): string {
   const typed = input.trim()
@@ -76,7 +79,7 @@ async function request(server: AiServer, path: string, init: RequestInit = {}): 
     const unreachable = `Can’t reach the AI server at ${new URL(server.baseUrl).host}.`
     // What macOS answers for a device on the local network until the reader allows the app.
     if (process.platform === 'darwin' && (error as { cause?: { code?: string } }).cause?.code === 'EHOSTUNREACH')
-      throw new Error(
+      throw new NetworkBlockedError(
         `${unreachable} If macOS asks to let Open Bible Study find devices on your network, choose Allow, then try again. ` +
           'You can also turn it on in System Settings → Privacy & Security → Local Network. ' +
           'If it’s already on, check that the server is running and that the address is right.'

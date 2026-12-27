@@ -381,6 +381,7 @@ export async function installDevMock(): Promise<void> {
       return { ...mockStatus }
     },
     removeOldModels: async () => ({ ...mockStatus, oldModelBytes: 0 }),
+    openNetworkSettings: async () => {},
     chat: async (conversationId, _messages, grounding, extraContext) => {
       stoppedChats.delete(conversationId)
       const cites = [...(extraContext ?? []), ...(grounding ? mockCites() : [])]

@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import type { AiStatus } from '@shared/types'
+import NetworkPermission from './NetworkPermission'
 
 const field = 'mt-1 w-full rounded-md border border-line bg-elevated px-2 py-1.5 text-sm text-ink outline-none focus:border-accent'
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e))
@@ -19,6 +20,7 @@ export default function AiServerSettings({ status, onStatus }: {
   const [typedModel, setTypedModel] = useState(status.config.chatModel)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
+  const [blocked, setBlocked] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const id = useId()
 
@@ -35,13 +37,35 @@ export default function AiServerSettings({ status, onStatus }: {
       setBusy('')
     }
   }
-  const connect = async (event: FormEvent): Promise<void> => {
-    event.preventDefault()
+  /** Connect, or report that macOS may still be asking the reader. */
+  const connect = async (): Promise<boolean> => {
     // An empty box keeps a saved key rather than silently dropping it.
-    const ok = await run('Connecting…', () => window.ai.connect(address, apiKey.trim() || undefined))
-    if (ok) {
-      setApiKey('')
-      setEditing(false)
+    const next = await window.ai.connect(address, apiKey.trim() || undefined)
+    if (next.networkBlocked) return false
+    setBlocked(false)
+    setApiKey('')
+    setEditing(false)
+    onStatus(next)
+    return true
+  }
+  const submit = async (event: FormEvent): Promise<void> => {
+    event.preventDefault()
+    setBusy('Connecting…')
+    setError('')
+    try {
+      setBlocked(!(await connect()))
+    } catch (e) {
+      setError(message(e))
+    } finally {
+      setBusy('')
+    }
+  }
+  const retry = async (): Promise<void> => {
+    try {
+      await connect()
+    } catch (e) {
+      setBlocked(false)
+      setError(message(e))
     }
   }
   const chooseModel = (patch: { chatModel?: string; embedModel?: string }): void =>
@@ -100,21 +124,22 @@ export default function AiServerSettings({ status, onStatus }: {
             className="mt-3 text-xs text-muted hover:text-accent disabled:opacity-50">Disconnect</button>
         </>
       ) : (
-        <form onSubmit={(e) => void connect(e)}>
+        <form onSubmit={(e) => void submit(e)}>
           <label className="block text-xs text-muted">Server address
-            <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="http://localhost:11434"
+            <input value={address} onChange={(e) => setAddress(e.target.value)} readOnly={blocked} placeholder="http://localhost:11434"
               spellCheck={false} autoCapitalize="off" autoComplete="off" className={field} />
           </label>
           <label className="mt-3 block text-xs text-muted">API key (only if your server needs one)
-            <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} autoComplete="off"
+            <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} readOnly={blocked} autoComplete="off"
               placeholder={status.hasApiKey && address.trim() === baseUrl ? 'Saved. Leave empty to keep it.' : ''} className={field} />
           </label>
           <div className="mt-3 flex items-center gap-3">
-            <button disabled={!!busy || !address.trim()}
+            <button disabled={!!busy || blocked || !address.trim()}
               className="rounded-md bg-accent px-4 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-40">Connect</button>
-            {editing && <button type="button" onClick={() => { setEditing(false); setError('') }}
+            {(editing || blocked) && <button type="button" onClick={() => { if (!blocked) setEditing(false); setBlocked(false); setError('') }}
               className="text-xs text-muted hover:text-accent">Cancel</button>}
           </div>
+          {blocked && <div className="mt-3"><NetworkPermission retry={retry} /></div>}
           <p className="mt-3 text-xs leading-relaxed text-muted">
             Your questions are sent to this server, along with the passages, notes and parts of added documents
             used to answer them. Nothing is sent until you connect.

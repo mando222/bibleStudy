@@ -152,9 +152,17 @@ describe('connecting', () => {
     const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
     try {
       Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' })
-      await expect(ai.connect('ai.test:8080')).rejects.toThrow('Privacy & Security → Local Network')
+      expect(await ai.connect('ai.test:8080')).toMatchObject({ state: 'none', networkBlocked: true, config: { baseUrl: '' } })
+      expect(readdirSync(place.home)).toEqual([])
+      vi.unstubAllGlobals()
+      const server = await aiServer()
+      await ai.connect(server.address)
+      vi.stubGlobal('fetch', vi.fn(async () => { throw blocked }))
+      expect(await ai.status()).toMatchObject({ state: 'unreachable', networkBlocked: true })
+      await expect(ask(ai)).rejects.toThrow('Privacy & Security → Local Network')
       Object.defineProperty(process, 'platform', { ...platform, value: 'win32' })
       await expect(ai.connect('ai.test:8080')).rejects.toThrow('Check that it’s running and that the address is right.')
+      expect((await ai.status()).networkBlocked).toBe(false)
     } finally {
       Object.defineProperty(process, 'platform', platform)
       vi.unstubAllGlobals()

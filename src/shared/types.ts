@@ -253,6 +253,7 @@ export interface AiConfig {
 export interface AiStatus {
   state: 'none' | 'ready' | 'unreachable'
   error?: string // why the server can't be used right now
+  networkBlocked?: boolean // macOS may be waiting for the reader to allow local network access
   models: string[] // empty when the server doesn't list them
   config: AiConfig
   hasApiKey: boolean // the key itself never leaves the main process
@@ -300,11 +301,16 @@ export interface AiIndexStatus {
 
 export interface AiApi {
   status(): Promise<AiStatus>
-  /** Check a server and use it from now on. Leave the key out to keep the one saved for that server. */
+  /**
+   * Check a server and use it from now on. Leave the key out to keep the one saved for that server.
+   * Nothing changes when the result says networkBlocked: try again once the reader allows it.
+   */
   connect(address: string, apiKey?: string): Promise<AiStatus>
   disconnect(): Promise<AiStatus>
   setModels(patch: Partial<Pick<AiConfig, 'chatModel' | 'embedModel'>>): Promise<AiStatus>
   removeOldModels(): Promise<AiStatus>
+  /** Open the macOS settings for local network access. */
+  openNetworkSettings(): Promise<void>
   chat(
     conversationId: string,
     messages: ChatMessage[],

@@ -1,7 +1,7 @@
 import { apiKeyFor, forgetApiKey, saveApiKey } from './apiKey'
 import { getConfig, setConfig } from './config'
 import { oldModelBytes } from './oldModels'
-import { chatStream, embedTexts, findServer, listModels, serverAddress, ServerError, type AiServer } from './server'
+import { chatStream, embedTexts, findServer, listModels, NetworkBlockedError, serverAddress, ServerError, type AiServer } from './server'
 import type { AiConfig, AiStatus, ChatMessage } from '../../shared/types'
 
 const NOT_CONNECTED = 'Connect an AI server first. Open the assistant and enter its address.'
@@ -21,7 +21,13 @@ function firstChatModel(models: string[]): string {
 /** Connect to a server, choosing models it offers. An omitted key keeps the one saved for that server. */
 export async function connect(address: string, apiKey?: string): Promise<AiStatus> {
   const key = apiKey?.trim() ?? apiKeyFor(serverAddress(address))
-  const { server, models } = await findServer(address, key)
+  const found = await findServer(address, key).catch((error: unknown) => {
+    if (error instanceof NetworkBlockedError) return error
+    throw error
+  })
+  if (found instanceof NetworkBlockedError)
+    return { ...current(), state: connected() ? 'unreachable' : 'none', error: found.message, networkBlocked: true }
+  const { server, models } = found
   const before = getConfig()
   const kept = (id: string): string => (models.includes(id) ? id : '')
   let embedModel = kept(before.embedModel) || (models.find(isSearchModel) ?? '')
@@ -104,16 +110,26 @@ export function embedModelId(): string {
   return `server:${baseUrl}:${embedModel}:sd1`
 }
 
+/** What is saved on this computer, without contacting the server. */
+function current(): Omit<AiStatus, 'state'> {
+  return { config: getConfig(), hasApiKey: !!connected()?.apiKey, keySaved: true, oldModelBytes: oldModelBytes(), models: [] }
+}
+
 export async function status(): Promise<AiStatus> {
   const server = connected()
-  const found = { hasApiKey: !!server?.apiKey, keySaved: true, oldModelBytes: oldModelBytes(), models: [] as string[] }
-  if (!server) return { ...found, state: 'none', config: getConfig() }
+  const found = current()
+  if (!server) return { ...found, state: 'none' }
   try {
     found.models = await listModels(server)
   } catch (error) {
     // A server that chats without listing its models was already checked when it was connected.
     if (!(error instanceof ServerError && (error.status === 404 || error.status === 405)))
-      return { ...found, state: 'unreachable', config: getConfig(), error: error instanceof Error ? error.message : String(error) }
+      return {
+        ...found,
+        state: 'unreachable',
+        error: error instanceof Error ? error.message : String(error),
+        networkBlocked: error instanceof NetworkBlockedError
+      }
   }
   if (!getConfig().chatModel && found.models.length) setConfig({ chatModel: firstChatModel(found.models) })
   return { ...found, state: 'ready', config: getConfig() }

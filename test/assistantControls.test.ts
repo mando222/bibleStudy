@@ -85,6 +85,59 @@ it('says what is sent before connecting, keeps the form after a failure, then op
   expect(host.querySelector('textarea')).not.toBeNull()
   expect(host.textContent).toContain('study-chat · ai.test:8080')
 })
+it('waits for the reader to allow network access, then connects by itself', async () => {
+  vi.useFakeTimers()
+  try {
+    const blocked: AiStatus = { ...unconnected, networkBlocked: true, error: 'Can’t reach the AI server.' }
+    const connect = vi.fn(async () => blocked)
+    const openNetworkSettings = vi.fn(async () => {})
+    Object.assign(window.ai, { status: async () => unconnected, connect, openNetworkSettings })
+    await act(async () => root.render(createElement(ChatDrawer)))
+    await type(host.querySelector('input')!, 'ai.test:8080')
+    await act(async () => button('Connect').click())
+    expect(host.textContent).toContain('Waiting for permission')
+    expect(button('Connect').disabled).toBe(true)
+    await act(async () => button('Open System Settings').click())
+    expect(openNetworkSettings).toHaveBeenCalledTimes(1)
+
+    await act(async () => button('Cancel').click())
+    await act(async () => vi.advanceTimersByTimeAsync(10_000))
+    expect(connect).toHaveBeenCalledTimes(1)
+
+    await act(async () => button('Connect').click())
+    await act(async () => vi.advanceTimersByTimeAsync(130_000))
+    expect(host.textContent).toContain('Still can’t reach')
+    const tries = connect.mock.calls.length
+    await act(async () => vi.advanceTimersByTimeAsync(10_000))
+    expect(connect).toHaveBeenCalledTimes(tries)
+
+    await act(async () => button('Try again').click())
+    connect.mockResolvedValue(connected)
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    expect(connect).toHaveBeenLastCalledWith('ai.test:8080', undefined)
+    expect(host.querySelector('textarea')).not.toBeNull()
+    expect(host.textContent).not.toContain('permission')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+it('reconnects a saved server once network access is allowed', async () => {
+  vi.useFakeTimers()
+  try {
+    const status = vi.fn(async (): Promise<AiStatus> => ({ ...connected, state: 'unreachable', models: [], networkBlocked: true }))
+    Object.assign(window.ai, { status })
+    await act(async () => root.render(createElement(ChatDrawer)))
+    expect(host.textContent).toContain('Waiting for permission')
+    status.mockResolvedValue(connected)
+    await act(async () => vi.advanceTimersByTimeAsync(2000))
+    expect(host.textContent).not.toContain('Waiting for permission')
+    const checks = status.mock.calls.length
+    await act(async () => vi.advanceTimersByTimeAsync(10_000))
+    expect(status).toHaveBeenCalledTimes(checks)
+  } finally {
+    vi.useRealTimers()
+  }
+})
 it('keeps the conversation readable while the server is off', async () => {
   const status = vi.fn(async (): Promise<AiStatus> => ({ ...connected, state: 'unreachable', models: [], error: 'Can’t reach the AI server.' }))
   Object.assign(window.ai, { status })

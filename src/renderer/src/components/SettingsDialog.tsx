@@ -5,6 +5,7 @@ import AiServerSettings from './AiServerSettings'
 import DisplayChoices from './DisplayChoices'
 import Licenses from './Licenses'
 import ModalDialog from './ModalDialog'
+import NetworkPermission from './NetworkPermission'
 import PreferredTextOrder from './PreferredTextOrder'
 import StudyBackupControls from './StudyBackupControls'
 import TextSize from './TextSize'
@@ -120,20 +121,22 @@ function TextsPage(): JSX.Element {
 function AssistantPage(): JSX.Element {
   const [status, setStatus] = useState<AiStatus | null>(null)
   const [error, setError] = useState('')
-  const load = (): void => {
+  const load = (): Promise<void> => {
     setError('')
-    window.ai.status().then(setStatus).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+    return window.ai.status().then(setStatus).catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
   }
-  useEffect(load, [])
+  useEffect(() => void load(), [])
   return status ? <>
     {status.state === 'none' && <p className="mb-3 text-sm text-muted">
       Optional. Connect an AI server to ask study questions: one on your own computer or network, such as
       Ollama, LM Studio or llama.cpp, or an online service with an OpenAI-compatible API.
     </p>}
-    {status.state === 'unreachable' && <p role="status" className="mb-3 text-sm text-muted">
-      {status.error}{' '}
-      <button type="button" className="text-accent hover:underline" onClick={load}>Try again</button>
-    </p>}
+    {status.state === 'unreachable' && (status.networkBlocked
+      ? <div className="mb-3"><NetworkPermission retry={load} /></div>
+      : <p role="status" className="mb-3 text-sm text-muted">
+          {status.error}{' '}
+          <button type="button" className="text-accent hover:underline" onClick={() => void load()}>Try again</button>
+        </p>)}
     <AiServerSettings status={status} onStatus={setStatus} />
   </> : <p role="status" className="text-sm text-muted">{error || 'Checking the server…'}</p>
 }

@@ -1,4 +1,4 @@
-import { ipcMain, dialog, BrowserWindow } from 'electron'
+import { ipcMain, dialog, shell, BrowserWindow } from 'electron'
 import { status, connect, disconnect, setModels } from './provider'
 import { removeOldModels } from './oldModels'
 import { answer } from './assistant'
@@ -18,7 +18,7 @@ export function registerAiIpc(): void {
   const refreshDocuments = (): void => void embedDocuments().catch(() => undefined)
   ipcMain.handle('ai:connect', async (_e, address: string, apiKey?: string) => {
     const result = await connect(address, apiKey)
-    refreshDocuments()
+    if (!result.networkBlocked) refreshDocuments()
     return result
   })
   ipcMain.handle('ai:disconnect', () => {
@@ -37,6 +37,9 @@ export function registerAiIpc(): void {
     removeOldModels()
     return status()
   })
+  ipcMain.handle('ai:openNetworkSettings', () =>
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork')
+  )
 
   ipcMain.handle(
     'ai:chat',
