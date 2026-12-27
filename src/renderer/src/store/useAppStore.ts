@@ -106,9 +106,6 @@ interface AppState {
   translations: Translation[]
   setTranslations: (t: Translation[]) => void
 
-  // About / credits modal
-  aboutOpen: boolean
-  setAboutOpen: (v: boolean) => void
   settingsOpen: boolean
   setSettingsOpen: (open: boolean) => void
   preferredTextOrder: TextPreference
@@ -120,7 +117,6 @@ interface AppState {
   assistantOpen: boolean
   aiServerOpen: boolean
   setAiServerOpen: (v: boolean) => void
-  openAiServer: () => void
   setAssistantOpen: (v: boolean) => void
   // A passage selected to ask the assistant about (shown as a context pill; transient).
   pendingContext: PendingContext | null
@@ -308,8 +304,6 @@ export const useAppStore = create<AppState>()(
         return { translations, primary, parallels: selected, ...(lostSource ? { referenceEdition: primary, navigationRange: null } : {}) }
       }),
 
-      aboutOpen: false,
-      setAboutOpen: (aboutOpen) => set({ aboutOpen }),
       settingsOpen: false,
       setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
       preferredTextOrder: defaultTextPreference,
@@ -320,7 +314,6 @@ export const useAppStore = create<AppState>()(
       assistantOpen: false,
       aiServerOpen: false,
       setAiServerOpen: (aiServerOpen) => set({ aiServerOpen }),
-      openAiServer: () => set({ aiServerOpen: true, assistantOpen: true, notebookOpen: false, settingsOpen: false }),
       setAssistantOpen: (assistantOpen) => set(assistantOpen ? { assistantOpen, notebookOpen: false } : { assistantOpen }),
       pendingContext: null,
       askAssistantAbout: (pendingContext) => set({ pendingContext, assistantOpen: true, notebookOpen: false }),

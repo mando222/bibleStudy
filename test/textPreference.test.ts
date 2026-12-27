@@ -31,15 +31,22 @@ it('reorders texts from global Settings, remembers them and resets the order ind
   useAppStore.persist.setOptions({ storage: { getItem: () => null, setItem: () => {}, removeItem: () => {} } })
   useAppStore.setState(useAppStore.getInitialState(), true)
   useAppStore.setState({ activity: 'words', primary: 'YLT', interlinearEdition: 'TR' })
+  Object.assign(window, { api: { version: async () => '1.2.3' } })
+  const openPage = async (label: string) => {
+    await click('header button[aria-label="Settings"]')
+    const page = [...host.querySelectorAll<HTMLButtonElement>('nav button')].find(b => b.textContent === label)!
+    await act(async () => page.click())
+  }
   const click = async (selector: string) => {
     const button = host.querySelector<HTMLButtonElement>(selector)
     if (!button) throw new Error('Missing settings control ' + selector)
     await act(async () => button.click())
   }
   try {
-    await act(async () => root.render(createElement(Fragment, {}, createElement(TopBar), createElement(SettingsDialog))))
-    await click('header button[aria-label="Settings"]')
+    await act(async () => root.render(createElement(Fragment, {}, createElement(TopBar), createElement(SettingsDialog, { updates: { update: null, onChecked() {}, onViewUpdate() {} } }))))
+    await openPage('Original texts')
     expect(host.querySelector('dialog[open]')?.textContent).toContain('Preferred text order')
+    expect(host.querySelector('dialog nav')?.textContent).toContain('Open Bible Study 1.2.3')
     await click('button[aria-label^="Move Textus Receptus"][aria-label$="up"]')
     await click('button[aria-label^="Move Septuagint"][aria-label$="up"]')
     await click('button[aria-label^="Move Ketiv"][aria-label$="up"]')
@@ -53,13 +60,31 @@ it('reorders texts from global Settings, remembers them and resets the order ind
     expect(merge!(saved, useAppStore.getInitialState()).preferredTextOrder).toEqual(order)
     await act(async () => { host.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })) })
     expect(host.querySelector('dialog')).toBeNull()
-    await click('header button[aria-label="Settings"]')
+    await openPage('Original texts')
     const reset = [...host.querySelectorAll('dialog button')].find(b => b.textContent === 'Reset text order to defaults')!
     await act(async () => (reset as HTMLButtonElement).click())
     expect(useAppStore.getState()).toMatchObject({ preferredTextOrder: defaultTextPreference, interlinearEdition: 'TR' })
   } finally {
     await act(async () => root.unmount())
     host.remove()
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+    Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
+  }
+})
+
+it('shows the text order alone on the phone, which has its own settings screen', async () => {
+  Object.assign(HTMLDialogElement.prototype, { showModal() {}, close() {} })
+  const host = document.createElement('div')
+  const root = createRoot(host)
+  try {
+    useAppStore.setState({ ...useAppStore.getInitialState(), settingsOpen: true }, true)
+    await act(async () => root.render(createElement(SettingsDialog)))
+    expect(host.querySelector('dialog')?.getAttribute('aria-label')).toBe('Preferred text order')
+    expect(host.querySelector('nav')).toBeNull()
+    await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Close settings"]')!.click())
+    expect(host.querySelector('dialog')).toBeNull()
+  } finally {
+    await act(async () => root.unmount())
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
     Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
   }

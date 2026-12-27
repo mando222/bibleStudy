@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { registerIpc } from './ipc'
 import { registerAiIpc } from './ai/ipc'
-import { registerBackupIpc } from './studyBackup'
+import { registerBackupIpc, withCheckpoints } from './studyBackup'
 import { bindDetachedNotebook, registerNotebookIpc } from './notebook'
 import { registerUpdateIpc } from './updates'
 import { openBibleDb } from './db/bible'
@@ -131,7 +131,7 @@ if (!isSmokeTest && !app.requestSingleInstanceLock()) {
     registerAiIpc()
     registerNotebookIpc()
     registerBackupIpc()
-    registerUpdateIpc()
+    registerUpdateIpc(withCheckpoints)
     ipcMain.handle('notebook:openWindow', (e) => openNotebookWindow(e.sender))
     openBibleDb() // open the bundled DB if present; renderer shows a hint otherwise
     openUserDb() // create/open the writable user DB (notes + highlights)

@@ -1,7 +1,7 @@
 /* Shared desktop study components retain their own type scale outside the phone. */
 :is(.page-library, .page-genealogies, .page-maps, .page-timelines, .page-learn, .page-notebook) .work-content,
 .phone-sheet .sheet-content,
-dialog[aria-labelledby='settings-heading'],
+dialog[aria-label='Preferred text order'],
 dialog[aria-label='Words to restore'],
 dialog[aria-label='Study backup restored'] {
   font-size: var(--type-body);
@@ -10,7 +10,7 @@ dialog[aria-label='Study backup restored'] {
 }
 
 .sheet-bar h2,
-dialog[aria-labelledby='settings-heading'] h2,
+dialog[aria-label='Preferred text order'] h2,
 dialog[aria-label='Words to restore'] h2,
 dialog[aria-label='Study backup restored'] h2,
 :is(.page-genealogies, .page-learn) .work-content h1 {
@@ -56,7 +56,7 @@ dialog[aria-label='Study backup restored'] h2,
 /* Word study/translation comparison sheets have their own lexicon typography. */
 :is(.page-genealogies, .page-maps, .page-timelines, .page-learn, .page-notebook,
     .phone-sheet:not([aria-label='Word study'], [aria-label='Translation wording']),
-    dialog[aria-labelledby='settings-heading'], dialog[aria-label='Words to restore'])
+    dialog[aria-label='Preferred text order'], dialog[aria-label='Words to restore'])
   :is(.text-\[10px\], .text-\[11px\], .text-\[12px\], .text-xs) {
   font-size: var(--type-meta);
   line-height: 1.45;
@@ -64,7 +64,7 @@ dialog[aria-label='Study backup restored'] h2,
 
 :is(.page-genealogies, .page-maps, .page-timelines, .page-learn, .page-notebook,
     .phone-sheet:not([aria-label='Word study'], [aria-label='Translation wording']),
-    dialog[aria-labelledby='settings-heading'], dialog[aria-label='Words to restore']) .text-sm:not(:where([data-study-scripture])) {
+    dialog[aria-label='Preferred text order'], dialog[aria-label='Words to restore']) .text-sm:not(:where([data-study-scripture])) {
   font-size: var(--type-body);
   line-height: 1.5;
 }
@@ -74,7 +74,7 @@ dialog[aria-label='Study backup restored'] h2,
 .phone-sheet .sheet-content :is(.phone-button, .link-row, .setting-row, summary),
 .phone-sheet:not([aria-label='Word study'], [aria-label='Translation wording']) .sheet-content
   :is(button:not(.phone-icon), input, select),
-dialog[aria-labelledby='settings-heading'] button,
+dialog[aria-label='Preferred text order'] button,
 dialog[aria-label='Words to restore'] button,
 dialog[aria-label='Study backup restored'] .phone-button {
   font-size: var(--type-control);
@@ -98,13 +98,13 @@ dialog[aria-label='Study backup restored'] .phone-button {
 .phone-sheet .setting-row :is(select, input) { margin-inline-start: auto; }
 .phone-sheet .saved-row button { overflow-wrap: anywhere; }
 
-:is(dialog[aria-label='Words to restore'], dialog[aria-labelledby='settings-heading']) h3,
+:is(dialog[aria-label='Words to restore'], dialog[aria-label='Preferred text order']) h3,
 .page-maps .work-content :is(aside h2, main h3) {
   font-size: var(--type-subtitle);
   line-height: 1.35;
 }
 
-:is(dialog[aria-label='Words to restore'], dialog[aria-labelledby='settings-heading']) :is(label, p) {
+:is(dialog[aria-label='Words to restore'], dialog[aria-label='Preferred text order']) :is(label, p) {
   line-height: 1.55;
 }
 
@@ -182,14 +182,14 @@ dialog[aria-label='Study backup restored'] .phone-button {
 }
 
 /* Leave the two move buttons reachable beside a wrapping edition name at large text sizes. */
-dialog[aria-labelledby='settings-heading'] > div,
+dialog[aria-label='Preferred text order'] .p-5,
 dialog[aria-label='Words to restore'] section.p-5 {
   padding: clamp(0.5rem, 4vw, 1.25rem);
 }
-dialog[aria-labelledby='settings-heading'] ol { padding-inline-start: 1.4em; }
-dialog[aria-labelledby='settings-heading'] li > div {
+dialog[aria-label='Preferred text order'] ol { padding-inline-start: 1.4em; }
+dialog[aria-label='Preferred text order'] li > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
 }
-dialog[aria-labelledby='settings-heading'] li span { overflow-wrap: anywhere; }
-dialog[aria-labelledby='settings-heading'] li button { padding-inline: 0.45em; }
+dialog[aria-label='Preferred text order'] li span { overflow-wrap: anywhere; }
+dialog[aria-label='Preferred text order'] li button { padding-inline: 0.45em; }

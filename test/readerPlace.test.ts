@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import AllAnnotations from '../src/renderer/src/components/AllAnnotations'
-import { LibrarySettings } from '../src/renderer/src/components/AboutModal'
+import TranslationSettings from '../src/renderer/src/components/TranslationSettings'
 import ReadingPanel from '../src/renderer/src/components/ReadingPanel'
 import RetainedView from '../src/renderer/src/components/RetainedView'
 import { useAppStore } from '../src/renderer/src/store/useAppStore'
@@ -188,7 +188,7 @@ it('asks before removing an imported translation and labels the highlights it le
     getComparisonVerse: async () => null })
   useAppStore.setState({ translations: [kjv, edition] })
   const button = (label: string) => [...host.querySelectorAll('button')].find(b => b.textContent === label)
-  await act(async () => root.render(createElement(LibrarySettings, { update: null, onChecked() {}, onViewUpdate() {} })))
+  await act(async () => root.render(createElement(TranslationSettings)))
   await act(async () => button('Remove')!.click())
   await act(async () => button('Keep translation')!.click())
   expect(deleteImportedTranslation).not.toHaveBeenCalled()

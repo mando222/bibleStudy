@@ -29,7 +29,7 @@ the rules that must not be skipped:
 
 - **Commits:** Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `ci:`, `refactor:`,
   `test:`). They also feed GitHub's auto release notes.
-- **New bundled data** must be credited in `docs/attribution.md` and the in-app About screen, and
+- **New bundled data** must be credited in `docs/attribution.md` and in the app under Settings → Licenses, and
   must be public-domain or permissively licensed (PD / CC0 / CC BY / CC BY-SA — no GPL, no NC).
 - **Verify changes** with `npm run typecheck` + `npm test`; when the data pipeline or `schema.sql`
   changed, also `npm run db:build` (its assertions gate the data) and re-run the packaged

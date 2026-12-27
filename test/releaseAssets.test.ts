@@ -35,9 +35,12 @@ describe('pickReleaseAsset', () => {
 })
 
 describe('release download guards', () => {
-  it('accepts only our release hosts, over https', () => {
+  it('accepts only our own releases, over https', () => {
     expect(isReleaseUrl('https://github.com/mando222/bibleStudy/releases/download/v1/a.dmg')).toBe(true)
-    expect(isReleaseUrl('https://objects.githubusercontent.com/x/a.dmg')).toBe(true)
+    // Anyone can publish on GitHub, and a path can climb back out of this project's releases.
+    expect(isReleaseUrl('https://github.com/someone/else/releases/download/v1/a.dmg')).toBe(false)
+    expect(isReleaseUrl('https://github.com/mando222/bibleStudy/releases/../../../someone/else/releases/a.dmg')).toBe(false)
+    expect(isReleaseUrl('https://github.com/mando222/bibleStudy/releases/%2e%2e/%2E%2e/a.dmg')).toBe(false)
     expect(isReleaseUrl('http://github.com/a.dmg')).toBe(false)
     expect(isReleaseUrl('https://evil.com/a.dmg')).toBe(false)
     // An unescaped dot in the pattern would let this through.

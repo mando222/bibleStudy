@@ -2,10 +2,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { checkForUpdate } from '../src/main/updates'
+import { app } from 'electron'
+import { checkForUpdate, registerUpdateIpc } from '../src/main/updates'
 
 const installation = vi.hoisted(() => ({ root: '', version: '0.4.0' }))
-vi.mock('electron', () => ({ app: { getVersion: () => installation.version } }))
+const handlers = vi.hoisted(() => new Map<string, (...args: never[]) => unknown>())
+vi.mock('electron', () => ({
+  app: { getVersion: () => installation.version, getPath: () => installation.root, quit: vi.fn() },
+  ipcMain: { handle: (name: string, handler: (...args: never[]) => unknown) => handlers.set(name, handler) }
+}))
+const install = vi.hoisted(() => ({
+  replaceableCopy: vi.fn(), prepareUpdate: vi.fn(), startInstall: vi.fn(), tidyUpdates: vi.fn(), installFailed: vi.fn(() => false)
+}))
+vi.mock('../src/main/updateInstall', () => install)
 vi.mock('../src/main/studyProfile', () => ({ studyProfile: () => ({ root: installation.root }) }))
 
 const request = vi.fn<typeof fetch>()
@@ -97,5 +106,56 @@ describe('launch and manual update checks', () => {
     expect(await launch).toBeNull()
     expect((await manual)?.latest).toBe('0.4.1')
     expect(request).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('updating in the app', () => {
+  const file = `Open.Bible.Study-0.4.1-mac-arm64.dmg`
+  const offered = (url: string) => Response.json({ tag_name: 'v0.4.1', assets: [
+    { name: file, browser_download_url: url, digest: 'sha256:abc' },
+    { name: 'Open.Bible.Study-0.4.1-setup.exe', browser_download_url: url, digest: 'sha256:abc' },
+    { name: 'Open.Bible.Study-0.4.1-x86_64.AppImage', browser_download_url: url, digest: 'sha256:abc' }] })
+  const ours = 'https://github.com/mando222/bibleStudy/releases/download/v0.4.1/app'
+  const copy = { kind: 'mac', path: '/Applications/App.app' }
+  const sender = { sender: { isDestroyed: () => false, send: vi.fn() } }
+  const call = (name: string) => handlers.get(name)!(...([sender] as never[]))
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    install.replaceableCopy.mockReturnValue(copy)
+    install.prepareUpdate.mockResolvedValue('/pending/App.app')
+  })
+
+  it('installs what GitHub offers now, not what a restored backup remembers, and saves notes first', async () => {
+    const steps: string[] = []
+    registerUpdateIpc(async action => { steps.push('saved'); await action() })
+    install.startInstall.mockImplementation(async () => { steps.push('installing') })
+    vi.mocked(app.quit).mockImplementation(() => { steps.push('quit') })
+    await expect(call('updates:restart')).rejects.toThrow('Download the update first')
+    setPreferences({ lastCheckedAt: Date.now(), latestRelease: { tag_name: 'v9.0.0', assets: [
+      { name: file, browser_download_url: 'https://github.com/someone/else/releases/download/v9/app', digest: 'sha256:bad' }] } })
+    request.mockResolvedValueOnce(offered(ours))
+    expect(await call('updates:prepare')).toEqual({ ok: true, version: '0.4.1' })
+    expect(install.prepareUpdate).toHaveBeenCalledWith(copy, '0.4.1',
+      expect.objectContaining({ browser_download_url: ours, digest: 'sha256:abc' }), expect.any(Function), expect.any(AbortSignal))
+    await call('updates:restart')
+    expect(steps).toEqual(['saved', 'installing', 'quit'])
+  })
+  it('does not quit when an open note could not be saved', async () => {
+    registerUpdateIpc(async () => { throw new Error('Save the open notebook draft before continuing.') })
+    request.mockResolvedValueOnce(offered(ours))
+    await call('updates:prepare')
+    await expect(call('updates:restart')).rejects.toThrow('Save the open notebook draft')
+    expect(install.startInstall).not.toHaveBeenCalled()
+    expect(app.quit).not.toHaveBeenCalled()
+  })
+  it('offers to install only when this copy can replace itself and the download can be checked', async () => {
+    request.mockImplementation(async () => offered(ours))
+    expect(await checkForUpdate(true)).toMatchObject({ canInstall: true, installFailed: false })
+    install.replaceableCopy.mockReturnValue(null)
+    expect(await checkForUpdate(true)).toMatchObject({ canInstall: false })
+    install.replaceableCopy.mockReturnValue(copy)
+    install.installFailed.mockReturnValueOnce(true)
+    expect(await checkForUpdate(true)).toMatchObject({ canInstall: false, installFailed: true })
   })
 })

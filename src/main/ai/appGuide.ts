@@ -28,7 +28,7 @@ export const APP_GUIDE: GuideSection[] = [
   {
     title: "Set your preferred text order",
     keywords: "global settings authority order rank preference editions source text manuscript textual variants critical byzantine textus receptus qere ketiv",
-    body: "Open Settings in the top toolbar and use the arrows under Preferred text order. Choose an order for the Greek New Testament, the Old Testament texts, and the written and read Masoretic forms. The Variants panel and Compare source texts in the reader’s Lexicon show the recorded readings in this order. The automatic interlinear opens your highest-ranked available edition. Each translation’s restored words continue to follow its own verified source links."
+    body: "Select the gear in the top toolbar to open Settings, choose Original texts, and use the arrows under Preferred text order. On Android, open the settings gear and choose Preferred text order. Choose an order for the Greek New Testament, the Old Testament texts, and the written and read Masoretic forms. The Variants panel and Compare source texts in the reader’s Lexicon show the recorded readings in this order. The automatic interlinear opens your highest-ranked available edition. Each translation’s restored words continue to follow its own verified source links."
   },
   {
     title: "Interlinear: best guess vs all parses",
@@ -68,7 +68,7 @@ export const APP_GUIDE: GuideSection[] = [
   {
     title: "Back up or restore your study work",
     keywords: "backup restore transfer move computer notebook files bookmarks learning progress",
-    body: "Open About and find Study backup. Save backup creates an .obsbackup file. On the destination computer, choose Restore backup and restart. You can find your previous study work in the recovery backup shown before restart."
+    body: "Select the gear in the top toolbar to open Settings and choose Study backup. Save backup creates an .obsbackup file. On the destination computer, choose Restore backup and restart. You can find your previous study work in the recovery backup shown before restart."
   },
   {
     title: "Copy a verse",
@@ -76,9 +76,30 @@ export const APP_GUIDE: GuideSection[] = [
     body: "Click a verse's number and choose 'Copy verse' to copy its text with the reference and translation. To copy several verses, select them in the reader and press Ctrl+C, or Cmd+C on a Mac."
   },
   {
+    title: "Update the app",
+    keywords: "update upgrade version release install latest",
+    body: "On desktop, a bar at the top of the reader appears when there is a new version. Choose Download, keep reading, then choose Restart when it suits you. The app saves open notes and reopens as the new version. To look for one yourself, open Settings, then Updates, and choose Check now. Some copies, such as the Linux .deb package, save the installer to your Downloads folder for you to open. On Android, open the settings gear and choose App updates."
+  },
+  {
     title: "Change the text size",
     keywords: "text size font bigger larger smaller zoom read print",
     body: "Open 'Reading display' above the text, or Settings, and use the two A buttons beside 'Text size'. The size applies to every translation and to the interlinear."
+  },
+  {
+    // Not "light" or "dark": a question about either in the Bible would bring this up.
+    title: "Switch the display theme",
+    keywords: "theme eink mode appearance",
+    body: "Select the gear in the top toolbar to open Settings, then choose Light, Dark or E-ink beside Theme. The sun or moon button in the toolbar also switches to the dark theme and back."
+  },
+  {
+    title: "Choose what the reader shows",
+    keywords: "reading display layout numbering headings toggle",
+    body: "'Reading display' above the text switches the literary layout, speaker and quotation notes, structured passages and publisher headings. Settings, under Display, also has chapter and verse numbers, and lets you set one translation apart from the rest. On Android, open the settings gear."
+  },
+  {
+    title: "See sources and licenses",
+    keywords: "credits attribution license version copyright",
+    body: "Select the gear in the top toolbar to open Settings and choose Licenses to see where each text, lexicon and data set comes from. The app's version is at the bottom left of Settings. On Android, open the settings gear, then Backups & files, then Sources and licenses."
   },
   {
     title: "Go to the next or previous chapter",
@@ -98,7 +119,7 @@ export const APP_GUIDE: GuideSection[] = [
   {
     title: "Add your own translation (e.g. ESV, NASB or NKJV)",
     keywords: "import translation esv nkjv nasb module sword crosswire zip mysword esword own copy copyright licensed locked",
-    body: "Copyrighted translations such as the ESV, NASB and NKJV are not included. You can import a SWORD, MySword or e-Sword Bible module. Which translations you import is up to you, and so is making sure you have the right to use them. On desktop, open About, find Your translations and choose Import. On Android, open the translation list and choose Manage imported translations. The module then appears alongside the built-in translations. Choose a SWORD module as its .zip file. If your browser unpacked it into a folder, compress that folder and choose the new .zip file. Modules installed through e-Sword or MySword are often locked to that program, and a locked module cannot be imported. If you remove one, your highlights in it are kept and return when you import it again."
+    body: "Copyrighted translations such as the ESV, NASB and NKJV are not included. You can import a SWORD, MySword or e-Sword Bible module. Which translations you import is up to you, and so is making sure you have the right to use them. On desktop, open Settings, choose Your translations, then Import. On Android, open the translation list and choose Manage imported translations. The module then appears alongside the built-in translations. Choose a SWORD module as its .zip file. If your browser unpacked it into a folder, compress that folder and choose the new .zip file. Modules installed through e-Sword or MySword are often locked to that program, and a locked module cannot be imported. If you remove one, your highlights in it are kept and return when you import it again."
   },
   {
     title: "Use the study assistant",
@@ -110,7 +131,7 @@ export const APP_GUIDE: GuideSection[] = [
     // keywords, where a single match would attach this to a question about the Bible.
     title: "AI setup for the assistant",
     keywords: "ollama lmstudio llama endpoint api",
-    body: "Open the assistant and select the gear at the top to change the AI server or its models. Choose Change server to connect to another address. It can be on your own computer or network, such as Ollama, LM Studio or llama.cpp, or an online service with an OpenAI-compatible API. Add an API key only if the server needs it. Your questions, and the passages, notes and document parts used to answer them, are sent to that server. Disconnect stops this."
+    body: "Open the assistant and select the gear at the top, or open Settings and then AI assistant, to change the AI server or its models. Choose Change server to connect to another address. It can be on your own computer or network, such as Ollama, LM Studio or llama.cpp, or an online service with an OpenAI-compatible API. Add an API key only if the server needs it. Your questions, and the passages, notes and document parts used to answer them, are sent to that server. Disconnect stops this."
   },
   {
     title: "Ask the assistant about a specific passage",

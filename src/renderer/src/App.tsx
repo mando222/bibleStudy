@@ -10,7 +10,6 @@ import UpdateBanner from '@/components/UpdateBanner'
 import NavPanel from '@/components/NavPanel'
 import ReadingPanel from '@/components/ReadingPanel'
 import StudyPanel from '@/components/StudyPanel'
-import AboutModal, { LibrarySettings } from '@/components/AboutModal'
 import SourceWordSettings from '@/components/SourceWordSettings'
 import SettingsDialog from '@/components/SettingsDialog'
 import ChatDrawer from '@/components/ChatDrawer'
@@ -110,18 +109,11 @@ export default function App(): JSX.Element {
           </div>
         </div>
       </div>
-      <AboutModal
-        update={updateDismissed ? null : update}
-        onChecked={onManualCheck}
-        onViewUpdate={() => banner.current?.focus()}
-      />
       <SourceWordSettings />
-      <SettingsDialog>
-        <LibrarySettings update={updateDismissed ? null : update} onChecked={onManualCheck} onViewUpdate={() => {
-          useAppStore.getState().setSettingsOpen(false)
-          queueMicrotask(() => banner.current?.focus())
-        }} />
-      </SettingsDialog>
+      <SettingsDialog updates={{ update: updateDismissed ? null : update, onChecked: onManualCheck, onViewUpdate: () => {
+        useAppStore.getState().setSettingsOpen(false)
+        queueMicrotask(() => banner.current?.focus())
+      } }} />
       <ChatDrawer />
       <NotebookDrawer />
     </div>

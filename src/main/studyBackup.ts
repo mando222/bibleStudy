@@ -99,7 +99,8 @@ export function stageRestore(archive: string, profileRoot: string): void {
 }
 
 let busy = false
-async function withCheckpoints<T>(fn: () => Promise<T>): Promise<T> {
+/** Run an action once every window has saved its open notes, holding edits until it finishes. */
+export async function withCheckpoints<T>(fn: () => Promise<T>): Promise<T> {
   if (busy) throw new Error('A backup or restore is already running.')
   busy = true
   const windows = BrowserWindow.getAllWindows()

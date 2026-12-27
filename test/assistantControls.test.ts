@@ -3,6 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import ChatDrawer from '../src/renderer/src/components/ChatDrawer'
+import SettingsDialog from '../src/renderer/src/components/SettingsDialog'
 import { readMarkup } from '../src/renderer/src/lib/replyMarkup'
 import { useAppStore } from '../src/renderer/src/store/useAppStore'
 import type { AiStatus } from '../src/shared/types'
@@ -62,7 +63,7 @@ it('contacts the server only once the assistant is open', async () => {
   useAppStore.setState({ assistantOpen: false })
   await act(async () => root.render(createElement(ChatDrawer)))
   expect(status).not.toHaveBeenCalled()
-  await act(async () => useAppStore.getState().openAiServer())
+  await act(async () => useAppStore.setState({ assistantOpen: true, aiServerOpen: true }))
   expect(status).toHaveBeenCalledTimes(1)
   expect([...host.querySelectorAll('select')].map(s => s.value)).toEqual(['study-chat', 'study-embed'])
 })
@@ -126,4 +127,21 @@ it('never shows half-arrived bold markers', () => {
   expect(['**', '**The W', '**The ', '**The Word**', 'He **'].map(part => readMarkup(part).text)).toEqual(['', 'The W', 'The', 'The Word', 'He '])
   expect(readMarkup('***both***')).toEqual({ text: 'both', marks: [
     { start: 0, end: 4, style: 'italic' }, { start: 0, end: 4, style: 'bold' }] })
+})
+it('sets up the assistant from Settings, contacting the server only when that part is opened', async () => {
+  Object.assign(HTMLDialogElement.prototype, { showModal() {}, close() {} })
+  let now = unconnected
+  const status = vi.fn(async () => now)
+  Object.assign(window.ai, { status, connect: vi.fn(async () => (now = connected)) })
+  Object.assign(window, { api: { ...window.api, version: async () => '1.2.3' } })
+  useAppStore.setState({ assistantOpen: false, settingsOpen: true })
+  await act(async () => root.render(createElement('div', null, createElement(ChatDrawer), createElement(SettingsDialog, { updates: { update: null, onChecked() {}, onViewUpdate() {} } }))))
+  const section = host.querySelector('dialog')!
+  expect(status).not.toHaveBeenCalled()
+  await act(async () => button('AI assistant').click())
+  await type(section.querySelector('input')!, 'ai.test:8080')
+  await act(async () => button('Connect').click())
+  expect([...section.querySelectorAll('select')].map(s => s.value)).toEqual(['study-chat', 'study-embed'])
+  await act(async () => useAppStore.setState({ assistantOpen: true, settingsOpen: false }))
+  expect(host.querySelector('textarea')).not.toBeNull() // the assistant already knows
 })

@@ -11,7 +11,7 @@ import { readerChapter } from '@/lib/passage'
 import { mapPassage } from '@shared/passageMapping'
 import { editionDisplay } from '@shared/readingDisplay'
 import { sweteEditionLabel } from '@shared/lxxIntegrity'
-import { ReadingDisplay } from './ReadingTools'
+import { InterlinearDisplay } from './ReadingTools'
 import ChapterSteps from './ChapterSteps'
 import { BOOK_BY_ID } from '@shared/books'
 import PassageKeyboard from './PassageKeyboard'
@@ -96,7 +96,7 @@ export default function InterlinearReader({
               </option>
             ))}
           </select>
-          {effective && <ReadingDisplay editionIds={[effective]} interlinear />}
+          {effective && <InterlinearDisplay edition={effective} />}
           {data && data.verses.length > 0 && (
             <span className="text-xs text-faint">
               {data.direction === 'rtl' ? 'Hebrew / Aramaic · read right-to-left' : 'Greek'}
@@ -166,7 +166,7 @@ export default function InterlinearReader({
         data-reader-chapter={native?.chapter} onWheelCapture={scrollInput} onPointerDownCapture={scrollInput}
         onKeyDownCapture={scrollInput} onScroll={e => {
           if (!stream.crossBoundary() && data) recordPosition(e.currentTarget, ref.book, ref.chapter, effective, true, readerViewKey(useAppStore.getState()))
-        }} style={{ overflowAnchor: 'none' }} className="flex-1 min-h-0 overflow-y-auto">
+        }} style={{ overflowAnchor: 'none' }} className="relative flex-1 min-h-0 overflow-y-auto">
         {catalog.error ? <p role="alert" className="p-4 text-sm text-muted">Couldn’t load the available editions. <button className="underline" onClick={catalog.retry}>Try again</button></p>
         : effective && !native ? <p className="p-4 text-sm text-muted">No verified equivalent in {effective}.</p>
         : stream.pages.map((page, i) => {

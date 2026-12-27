@@ -456,6 +456,8 @@ export async function installDevMock(): Promise<void> {
     dismiss: async () => undefined,
     openDownload: async () => undefined,
     download: async () => ({ ok: false, error: 'Downloads are unavailable in the browser preview.' }),
+    prepare: async () => ({ ok: false, error: 'Updates are unavailable in the browser preview.' }),
+    restart: async () => undefined,
     cancelDownload: async () => undefined,
     revealDownload: async () => undefined,
     onProgress: () => () => undefined

@@ -3,6 +3,7 @@ import { app, ipcMain, shell } from 'electron'
 import { join } from 'node:path'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { downloadToFile } from './download'
+import { installFailed, prepareUpdate, replaceableCopy, startInstall, tidyUpdates } from './updateInstall'
 import { isNewerVersion, parseVersion } from '../shared/semver'
 import {
   isReleaseUrl,
@@ -10,21 +11,22 @@ import {
   safeAssetFilename,
   type ReleaseAsset
 } from '../shared/releaseAssets'
-import type { UpdateDownload, UpdateInfo, UpdatePrefs } from '../shared/types'
+import type { UpdateDownload, UpdateInfo, UpdatePrefs, UpdateReady } from '../shared/types'
 
 /**
- * The only network this app ever touches: an unauthenticated GET to the GitHub Releases API to see
- * whether a newer version has been published, and — only if the user presses Download — a fetch of
- * that release's installer.
+ * An unauthenticated GET to the GitHub Releases API to see whether a newer version has been
+ * published, and — only if the user presses Download — a fetch of that release's installer. Apart
+ * from an AI server the reader connects, this is the only network the app touches.
  *
  * The project is deliberately offline-first (see CLAUDE.md), so this is deliberately narrow:
  *   • nothing is sent — no identifiers, no telemetry, no query parameters;
  *   • it never blocks startup, and a failed launch check (offline, rate-limited, DNS) is silent;
  *   • launch checks reuse a successful response for a day, and can be switched off;
- *   • the app never RUNS an installer. Downloading one is explicit, user-pressed, and writes to the
- *     user's own Downloads folder; installing is left entirely to them.
+ *   • downloading and installing are separate, user-pressed steps. Nothing is replaced until the
+ *     user chooses Restart, and only with a file that matches the checksum GitHub published for it
+ *     (see updateInstall.ts). A copy that can't replace itself saves the installer to Downloads.
  *
- * Installation is a separate, user-initiated step. See issue #1 for the distribution history.
+ * See issue #1 for the distribution history.
  */
 
 const RELEASES_API = 'https://api.github.com/repos/mando222/bibleStudy/releases/latest'
@@ -86,7 +88,9 @@ function parseRelease(value: unknown): Release | null {
     assets: assets
       .filter((asset) => asset && typeof asset.name === 'string' &&
         typeof asset.browser_download_url === 'string' && isReleaseUrl(asset.browser_download_url))
-      .map(({ name, browser_download_url }) => ({ name, browser_download_url }))
+      .map(({ name, browser_download_url, digest }) => ({
+        name, browser_download_url, ...(typeof digest === 'string' ? { digest } : {})
+      }))
   }
 }
 
@@ -115,13 +119,17 @@ function availableUpdate(release: Release | null, cfg: UpdateConfig, force: bool
   if (!force && cfg.dismissedVersion && !isNewerVersion(tag, cfg.dismissedVersion)) return null
 
   const asset = pickReleaseAsset(release.assets, process.platform, process.arch)
+  const latest = tag.replace(/^v/, '')
+  const failed = installFailed(latest)
   return {
     current,
-    latest: tag.replace(/^v/, ''),
+    latest,
     notes: release.body,
     releaseUrl: release.html_url,
     downloadUrl: asset?.browser_download_url ?? release.html_url,
-    assetName: asset?.name ?? null
+    assetName: asset?.name ?? null,
+    canInstall: !failed && !!asset?.digest && !!replaceableCopy(),
+    installFailed: failed
   }
 }
 
@@ -149,7 +157,13 @@ export async function checkForUpdate(force = false): Promise<UpdateInfo | null> 
   return availableUpdate(release, readConfig(), force)
 }
 
-export function registerUpdateIpc(): void {
+/** `saveOpenWork` runs its action once every window has saved what is being written. */
+export function registerUpdateIpc(saveOpenWork: (action: () => Promise<void>) => Promise<void>): void {
+  try {
+    tidyUpdates(app.getVersion())
+  } catch (error) {
+    console.warn('[updates] could not clear an old update:', error) // it only costs disk space
+  }
   ipcMain.handle('updates:check', (_e, force?: boolean) => checkForUpdate(!!force))
   ipcMain.handle('updates:getPrefs', (): UpdatePrefs => ({ checkOnLaunch: readConfig().checkOnLaunch }))
   ipcMain.handle('updates:setPrefs', (_e, patch: Partial<UpdatePrefs>): UpdatePrefs => {
@@ -159,13 +173,20 @@ export function registerUpdateIpc(): void {
   ipcMain.handle('updates:dismiss', (_e, version: string) => {
     writeConfig({ dismissedVersion: version })
   })
-  // Hand the installer to the browser — the app never runs it itself.
+  // Hand the installer to the browser instead.
   ipcMain.handle('updates:openDownload', (_e, url: string) => {
     if (isReleaseUrl(url)) void shell.openExternal(url)
   })
   ipcMain.handle('updates:download', (e, url: string, assetName: string) =>
     downloadInstaller(e.sender, url, assetName)
   )
+  ipcMain.handle('updates:prepare', (e) => prepare(e.sender))
+  ipcMain.handle('updates:restart', async () => {
+    if (!ready) throw new Error('Download the update first.')
+    const { copy, version, path } = ready
+    await saveOpenWork(() => startInstall(copy, version, path))
+    app.quit()
+  })
   ipcMain.handle('updates:cancelDownload', () => {
     inFlight?.abort()
   })
@@ -175,9 +196,36 @@ export function registerUpdateIpc(): void {
   })
 }
 
-
 let inFlight: AbortController | null = null
 let lastDownload: string | null = null
+let ready: { copy: NonNullable<ReturnType<typeof replaceableCopy>>; version: string; path: string } | null = null
+
+/**
+ * Download the newest release and get it ready to replace this copy. What to install is always asked
+ * of GitHub afresh: the remembered release can come from a restored study backup.
+ */
+async function prepare(sender: Electron.WebContents): Promise<UpdateReady> {
+  if (inFlight) return { ok: false, error: 'A download is already running.' }
+  const controller = new AbortController()
+  inFlight = controller
+  try {
+    const copy = replaceableCopy()
+    const release = await fetchLatestRelease()
+    const version = release.tag_name.replace(/^v/, '')
+    const asset = pickReleaseAsset(release.assets, process.platform, process.arch)
+    if (!copy || !asset) throw new Error('This copy of the app can’t update itself. Download the installer in your browser.')
+    if (!isNewerVersion(version, app.getVersion())) throw new Error('You’re already on the latest version.')
+    const path = await prepareUpdate(copy, version, asset, (p) => {
+      if (!sender.isDestroyed()) sender.send('updates:progress', p)
+    }, controller.signal)
+    ready = { copy, version, path }
+    return { ok: true, version }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
+  } finally {
+    inFlight = null
+  }
+}
 
 /**
  * Fetch a release installer into the user's Downloads folder, reporting progress as it goes.

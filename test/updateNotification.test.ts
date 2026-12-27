@@ -11,7 +11,7 @@ vi.mock('@/components/NotebookDrawer', () => ({ default: () => null }))
 vi.mock('@/components/WordsView', () => ({ default: () => null }))
 
 const release: UpdateInfo = {
-  current: '0.4.0', latest: '0.4.1', notes: '', assetName: 'installer.dmg',
+  current: '0.4.0', latest: '0.4.1', notes: '', assetName: 'installer.dmg', canInstall: false, installFailed: false,
   releaseUrl: 'https://github.com/mando222/bibleStudy/releases/tag/v0.4.1',
   downloadUrl: 'https://github.com/mando222/bibleStudy/releases/download/v0.4.1/installer.dmg'
 }
@@ -19,6 +19,8 @@ let root: Root
 let host: HTMLDivElement
 const check = vi.fn<UpdatesApi['check']>()
 const download = vi.fn<UpdatesApi['download']>()
+const prepare = vi.fn<UpdatesApi['prepare']>()
+const restart = vi.fn<UpdatesApi['restart']>()
 const openDownload = vi.fn<UpdatesApi['openDownload']>()
 const dismiss = vi.fn<UpdatesApi['dismiss']>()
 const offer = () => host.querySelector('[aria-label="Available update"]')
@@ -34,7 +36,7 @@ beforeEach(async () => {
   Object.assign(window, {
     api: { version: async () => release.current, addHistory: async () => {}, listTranslations: async () => [] },
     updates: {
-      check, download, openDownload, dismiss, getPrefs: async () => ({ checkOnLaunch: false }),
+      check, download, prepare, restart, openDownload, dismiss, getPrefs: async () => ({ checkOnLaunch: false }),
       onProgress: () => () => {}
     }
   })
@@ -61,11 +63,12 @@ async function clickButton(label: string): Promise<void> {
 }
 
 async function showManualOffer(): Promise<void> {
-  await clickButton('About & credits')
+  await clickButton('Settings')
+  await clickButton('Updates')
   await clickButton('Check now')
-  expect(host.querySelector('[role="status"]')?.textContent).toContain('Version 0.4.1 is available')
-  await clickButton('View download options')
-  expect(useAppStore.getState().aboutOpen).toBe(false)
+  expect(host.querySelector('dialog [role="status"]')?.textContent).toContain('Version 0.4.1 is available')
+  await clickButton('View update')
+  expect(useAppStore.getState().settingsOpen).toBe(false)
   expect(document.activeElement).toBe(offer())
 }
 
@@ -106,11 +109,12 @@ it('preserves a running download when the reader dismisses and reopens the updat
 
 it('distinguishes a failed manual check from a confirmed current version', async () => {
   check.mockRejectedValueOnce(new Error('HTTP 403')).mockResolvedValueOnce(null)
-  await clickButton('About & credits')
+  await clickButton('Settings')
+  await clickButton('Updates')
   await clickButton('Check now')
-  expect(host.querySelector('[role="status"]')?.textContent).toContain('Couldn’t check the latest release')
+  expect(host.querySelector('dialog [role="status"]')?.textContent).toContain('Couldn’t check the latest release')
   await clickButton('Check now')
-  expect(host.querySelector('[role="status"]')?.textContent).toBe('You’re on the latest version.')
+  expect(host.querySelector('dialog [role="status"]')?.textContent).toBe('You’re on the latest version.')
   expect(offer()).toBeNull()
 })
 
@@ -119,9 +123,32 @@ it('keeps a manual result when an older launch response arrives later', async ()
   check.mockImplementationOnce(() => new Promise(resolve => { finishLaunch = resolve }))
   check.mockResolvedValueOnce(release)
   await act(async () => vi.advanceTimersByTimeAsync(3000))
-  await clickButton('About & credits')
+  await clickButton('Settings')
+  await clickButton('Updates')
   await clickButton('Check now')
   await act(async () => finishLaunch({ ...release, latest: '0.4.0' }))
-  await clickButton('View download options')
+  await clickButton('View update')
   expect(offer()?.textContent).toContain('Version 0.4.1 is available')
+})
+
+it('downloads in the app and restarts only when asked', async () => {
+  check.mockResolvedValue({ ...release, canInstall: true })
+  prepare.mockResolvedValueOnce({ ok: false, error: 'Download failed.' }).mockResolvedValueOnce({ ok: true, version: '0.4.1' })
+  await showManualOffer()
+  await clickButton('Download')
+  expect(offer()?.textContent).toContain('Download failed.')
+  await clickButton('Try again')
+  expect(offer()?.textContent).toContain('0.4.1 is ready.')
+  expect(download).not.toHaveBeenCalled()
+  expect(restart).not.toHaveBeenCalled()
+  restart.mockRejectedValueOnce(new Error("Error invoking remote method 'updates:restart': Error: Save the open notebook draft first."))
+  await clickButton('Restart')
+  expect(offer()?.textContent).toContain('Save the open notebook draft first.')
+  expect(offer()?.textContent).not.toContain('remote method')
+})
+
+it('explains the manual step after an update that did not take', async () => {
+  check.mockResolvedValue({ ...release, installFailed: true })
+  await showManualOffer()
+  expect(offer()?.textContent).toContain('download the installer and open it')
 })

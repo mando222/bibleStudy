@@ -18,14 +18,22 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 - **Connect the assistant to your own AI server**, on desktop. Enter the address of a server on your computer or network, such as Ollama, LM Studio or llama.cpp, or of an online service with an OpenAI-compatible API, and add a key if it needs one. The app finds the models it offers. Your operating system encrypts the key, and study backups leave it out.
 - Documents you add to the assistant are now searched by their words as well as by meaning, so they work with any server.
+- **Update the desktop app from inside it.** When there is a new version, choose Download and keep reading. The app checks the file and gets it ready, then a Restart button closes the app and reopens it as the new version. It works on a Mac, on Windows, and with the Linux AppImage. The Linux .deb package still saves the installer for you to open. This starts with the update after this one, so install this version by hand once more.
+- **Light, Dark and E-ink buttons** in Settings on desktop. The sun and moon button stays in the toolbar.
 
 ### Changed
 
+- **One Settings window on desktop, behind one gear.** The separate info window is gone. Settings now has a page each for display, original texts, your translations, the AI assistant, study backups, updates and licenses. The app’s version is at the bottom left.
+- The Reading display menu above the text is shorter. Chapter and verse numbers, and choices for a single translation, are now in Settings under Display. Your earlier choices are kept.
 - **The assistant finds verses by topic, and follows your conversation.** Ask what the Bible says about worry and it looks up Matthew 6 and Philippians 4, even though the King James never uses that word. Ask “why did he weep?” next and it returns to the passage you were discussing. For questions that name no passage, it first asks your AI server where to look, then reads those verses in your translation. Answers to these questions start a little later.
 - Bold and italic text, headings and lists in the assistant’s replies now look like that instead of showing asterisks. Verses listed under a reply are grouped by passage.
 - **The app no longer includes or downloads an AI model.** If you used the built-in assistant, connect a server to keep using it. If yours ran on Ollama, it stays connected. If you built the search-by-meaning index, rebuild it once for the new server.
-- The assistant contacts its server only when you open it or ask something, not when the app starts.
+- The assistant contacts its server only when you open it, open its settings or ask something, not when the app starts.
 - The credits now say that the two Greek New Testaments used to check word order are in the public domain.
+
+### Fixed
+
+- In the interlinear on desktop, the whole window could scroll down into empty space.
 
 ### Removed
 

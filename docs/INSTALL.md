@@ -42,16 +42,9 @@ After that first time, it opens like any other app.
 
 ### Updating later
 
-When launch checks are enabled, the app checks GitHub for a new version once a day. If a newer
-version is available, **Download** in the bar at the top of the reader saves the installer to
-your Downloads folder. You can keep reading while it downloads. **Show in Finder** reveals the
-file. When you are ready, quit Open Bible Study, open the `.dmg`, and drag the new copy into
-Applications. Choose **Replace** when prompted, then reopen the app.
-
-Use **In browser** if you prefer to download with your browser. In **About**, you can turn off
-launch checks or choose **Check now** at any time. In versions 0.4.0 and 0.4.1, a manual check
-can show the new version without a download button. In that case, download the Mac installer
-from [GitHub Releases](https://github.com/mando222/bibleStudy/releases/latest).
+See [Updating on a computer](#updating-on-a-computer). If you use 0.7.0 or earlier, update by hand
+once more: download the `.dmg`, quit Open Bible Study, drag the new copy into Applications and choose
+**Replace**. After that the app can update itself.
 
 <details>
 <summary>If macOS says the app <em>"is damaged and can't be opened"</em></summary>
@@ -94,6 +87,26 @@ Two formats are provided:
 
 ---
 
+## Updating on a computer
+
+When launch checks are enabled, the app checks GitHub for a new version once a day. If there is one,
+a bar appears at the top of the reader:
+
+1. Choose **Download**. You can keep reading while the app downloads the new version, checks it
+   against the checksum GitHub publishes, and gets it ready.
+2. Choose **Restart** when it suits you. The app saves open notes, closes, and reopens as the new
+   version. On Windows this can take a minute or two.
+
+Nothing is downloaded or installed until you choose it. In **Settings → Updates** you can turn off
+the daily check or choose **Check now** at any time. Your notes, highlights and settings stay.
+
+The app updates itself on a Mac when it is in a folder you can change, such as Applications, on
+Windows when you used the installer, and on Linux when you use the AppImage. Otherwise, including with
+the `.deb` package, **Download** saves the installer to your Downloads folder for you to open. The app
+also falls back to this if an update didn't take.
+
+---
+
 ## Android
 
 On a phone or tablet running Android 7 or later, open the project's [GitHub releases](https://github.com/mando222/bibleStudy/releases) and choose `Open-Bible-Study-Android-<version>.apk` under Assets on a release that includes Android. Tap the downloaded file, allow your browser or file manager to install apps if prompted, then choose **Install**. The first launch prepares the offline library.
@@ -123,7 +136,8 @@ To connect:
 3. Add an API key if the server needs one, then choose **Connect**.
 
 The app picks a model from those the server offers. The gear at the top of the
-assistant lets you choose another one, or change servers. On a Mac, allow the app
+assistant, or **AI assistant** in **Settings**, lets you choose another one or change
+servers. On a Mac, allow the app
 to find devices on your local network if macOS asks.
 
 **What is sent.** Your questions go to the server you connect, along with the

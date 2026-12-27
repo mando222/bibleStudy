@@ -9,6 +9,8 @@
 export interface ReleaseAsset {
   name: string
   browser_download_url: string
+  /** "sha256:…", worked out by GitHub when the file was published. */
+  digest?: string
 }
 
 /** electron-builder, Debian and AppImage all spell the same architecture differently. */
@@ -51,13 +53,14 @@ export function pickReleaseAsset(
 }
 
 /**
- * Only these two hosts serve our releases, and only over https.
+ * Only this project's own releases, and only over https. Anyone can publish files on github.com, so
+ * the address must name this repository too.
  *
  * The dots are escaped on purpose: an unescaped `.` matches any character, so `github.com` also
  * matched `githubXcom`. Everything the app opens or fetches passes through here.
  */
 export function isReleaseUrl(url: string): boolean {
-  return /^https:\/\/(github\.com|objects\.githubusercontent\.com)\//.test(url)
+  return /^https:\/\/github\.com\/mando222\/bibleStudy\/releases\//.test(url) && !/\/\.{1,2}(\/|$)|\\|%2e/i.test(url)
 }
 
 /**

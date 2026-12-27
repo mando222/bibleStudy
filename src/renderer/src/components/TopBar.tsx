@@ -12,7 +12,6 @@ import {
   MoonIcon,
   HashIcon,
   InterlinearIcon,
-  InfoIcon,
   SparkleIcon,
   NotebookIcon,
   SettingsIcon,
@@ -36,7 +35,6 @@ export default function TopBar(): JSX.Element {
     if (state.activity === 'bible' || !state.interlinear) state.toggleInterlinear()
     if (state.activity !== 'bible') state.setActivity('bible')
   }
-  const setAboutOpen = useAppStore((s) => s.setAboutOpen)
   const setSettingsOpen = useAppStore(s => s.setSettingsOpen)
   const setAssistantOpen = useAppStore((s) => s.setAssistantOpen)
   const setNotebookOpen = useAppStore((s) => s.setNotebookOpen)
@@ -155,16 +153,8 @@ export default function TopBar(): JSX.Element {
 
       <button type="button" title="Settings" aria-label="Settings" aria-haspopup="dialog"
         onClick={() => setSettingsOpen(true)}
-        className="flex items-center gap-1.5 p-2 rounded-md hover:bg-elevated text-sm text-muted">
-        <SettingsIcon className="w-4 h-4" /><span className="hidden xl:inline">Settings</span>
-      </button>
-
-      <button
-        onClick={() => setAboutOpen(true)}
-        className="p-2 rounded-md hover:bg-elevated text-muted"
-        title="About & credits"
-      >
-        <InfoIcon className="w-4 h-4" />
+        className="p-2 rounded-md hover:bg-elevated text-muted">
+        <SettingsIcon className="w-4 h-4" />
       </button>
     </header>
     {choosingPassage && <ModalDialog label="Go to passage" className="w-[min(30rem,92vw)]" close={() => setChoosingPassage(false)}>

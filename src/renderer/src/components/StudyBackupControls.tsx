@@ -18,14 +18,13 @@ export default function StudyBackupControls(): JSX.Element {
     finally { setBusy(false) }
   }
   return (
-    <section className="mt-5 rounded-lg border border-line bg-elevated p-3">
-      <h3 className="text-sm font-medium">Study backup</h3>
-      <p className="text-xs text-muted mt-1">Save your annotations, bookmarks, learning progress, translations, Markdown files in the selected notebook folder, assistant documents, conversations, and reading settings.</p>
-      <div className="flex gap-3 mt-2">
+    <section aria-label="Study backup">
+      <p className="text-sm text-muted">Save your annotations, bookmarks, learning progress, translations, Markdown files in the selected notebook folder, assistant documents, conversations, and reading settings.</p>
+      <div className="flex gap-3 mt-3">
         <button disabled={busy} onClick={() => void run(false)} className="rounded-md border border-line px-3 py-1 text-sm">Save backup…</button>
         <button disabled={busy} onClick={() => void run(true)} className="rounded-md border border-line px-3 py-1 text-sm">Restore backup…</button>
       </div>
-      {status && <p role="status" className="mt-2 text-xs break-words">{status}</p>}
+      {status && <p role="status" className="mt-3 text-sm break-words">{status}</p>}
     </section>
   )
 }

@@ -152,6 +152,35 @@ jobs:
             Linux)   sudo apt-get update && sudo apt-get install -y xvfb
                      xvfb-run -a "dist/linux-unpacked/open-bible-study" --smoke-test --no-sandbox ;;
           esac
+      # The switches src/main/updateInstall.ts uses: close the running app, install, open it again.
+      - name: Check that the Windows installer can update a running app by itself
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 15
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-Item dist/*-setup.exe).FullName
+          function Install($switches) {
+            $installer = Start-Process $setup -ArgumentList $switches -PassThru
+            if (-not $installer.WaitForExit(300000)) { throw "The installer did not finish: $switches" }
+          }
+          Install '/S'
+          $entry = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+            Where-Object DisplayName -like 'Open Bible Study*'
+          $exe = Join-Path (Split-Path ($entry.DisplayIcon -replace ',\d+$', '')) 'Open Bible Study.exe'
+          if (-not (Test-Path $exe)) { throw 'The app was not installed.' }
+          if (-not (Get-ChildItem (Split-Path $exe) -Filter 'Uninstall *.exe')) { throw 'Without its uninstaller the app would not offer to update itself.' }
+          Start-Process $exe
+          Start-Sleep 10
+          $mark = Get-Date
+          Install '--updated /S --force-run'
+          foreach ($try in 1..30) {
+            $reopened = Get-Process 'Open Bible Study' -ErrorAction SilentlyContinue | Where-Object StartTime -gt $mark
+            if ($reopened) { break }
+            Start-Sleep 2
+          }
+          if (-not $reopened) { throw 'The app did not reopen after updating.' }
+          Stop-Process -Name 'Open Bible Study' -Force
       - name: Set up Java for Android
         if: runner.os == 'Linux'
         uses: actions/setup-java@v4

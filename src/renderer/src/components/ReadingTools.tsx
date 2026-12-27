@@ -1,27 +1,21 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { editionDisplay, readingFeatures, speakerNotesHelp, type ReadingFeature } from '@shared/readingDisplay'
 import { getStudyStructures, type StudyRange } from '@shared/passageStudy'
 import { useAppStore } from '@/store/useAppStore'
 import ChapterSteps from './ChapterSteps'
+import DisplayChoices, { numbering } from './DisplayChoices'
 import PreferenceToggle from './PreferenceToggle'
 import TextSize from './TextSize'
 
-const features = Object.keys(readingFeatures) as ReadingFeature[]
 const action = 'rounded px-1.5 py-1 text-xs text-muted hover:text-accent hover:bg-elevated focus-visible:outline-accent'
 
-const interlinearFeatures: ReadingFeature[] = ['chapterNumbers', 'verseNumbers']
+/** What a reader switches for a particular passage. The rest is in Settings. */
+const passageFeatures: ReadingFeature[] = ['literary', 'speakers', 'structured', 'headings']
 
-export function ReadingDisplay({ editionIds, interlinear = false }: { editionIds: string[]; interlinear?: boolean }) {
-  const defaults = useAppStore(s => s.displayDefaults)
-  const overrides = useAppStore(s => s.displayOverrides)
-  const setDefault = useAppStore(s => s.setDisplayDefault)
-  const setOverride = useAppStore(s => s.setDisplayOverride)
+function DisplayMenu({ children }: { children: (close: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false)
-  const [which, setWhich] = useState('')
-  const edition = editionIds.includes(which) ? which : ''
   const holder = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
-  const helpId = useId()
   useEffect(() => {
     if (!open) return
     const outside = (e: PointerEvent) => { if (!holder.current?.contains(e.target as Node)) setOpen(false) }
@@ -31,24 +25,41 @@ export function ReadingDisplay({ editionIds, interlinear = false }: { editionIds
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
   }, [open])
   return <div ref={holder} className="relative">
-      <button ref={trigger} className={action} aria-expanded={open} onClick={() => setOpen(!open)}>Reading display ▾</button>
-      {open && <div className="absolute top-full left-0 z-40 w-64 rounded-md border border-line bg-panel shadow-xl p-3 text-xs text-ink" role="group" aria-label="Reading display preferences">
-        {import.meta.env.VITE_STUDY_MOBILE !== 'true' && <TextSize className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-line" />}
-        <label className="flex items-center justify-between gap-2 mb-2">Apply to
-          <select className="max-w-40 bg-elevated rounded border border-line px-1 py-1" value={edition} onChange={e => setWhich(e.target.value)}>
-            <option value="">All translations</option>{editionIds.map(id => <option key={id} value={id}>{id}</option>)}
-          </select>
-        </label>
-        {(interlinear ? interlinearFeatures : features).map(f => <div key={f}>
+    <button ref={trigger} className={action} aria-expanded={open} onClick={() => setOpen(!open)}>Reading display ▾</button>
+    {open && <div className="absolute top-full left-0 z-40 w-64 rounded-md border border-line bg-panel shadow-xl p-3 text-xs text-ink" role="group" aria-label="Reading display preferences">
+      {children(() => setOpen(false))}
+    </div>}
+  </div>
+}
+
+function ReadingDisplay({ editionIds }: { editionIds: string[] }) {
+  const defaults = useAppStore(s => s.displayDefaults)
+  const overrides = useAppStore(s => s.displayOverrides)
+  const setDefault = useAppStore(s => s.setDisplayDefault)
+  const openSettings = useAppStore(s => s.setSettingsOpen)
+  const helpId = useId()
+  return <DisplayMenu>{close => <>
+    <TextSize className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-line" />
+    {passageFeatures.map(f => {
+      const separate = editionIds.filter(id => overrides[id]?.[f] != null)
+      return <div key={f}>
         <label className="flex items-center justify-between gap-2 py-1"><span>{readingFeatures[f]}</span>
-          {edition ? <select aria-label={readingFeatures[f]} aria-describedby={f === 'speakers' ? helpId : undefined} className="bg-elevated border border-line rounded px-1" value={overrides[edition]?.[f] == null ? 'default' : overrides[edition][f] ? 'on' : 'off'} onChange={e => setOverride(edition, f, e.target.value === 'default' ? null : e.target.value === 'on')}>
-            <option value="default">Use default ({defaults[f] ? 'on' : 'off'})</option><option value="on">On</option><option value="off">Off</option>
-          </select> : <PreferenceToggle aria-label={readingFeatures[f]} aria-describedby={f === 'speakers' ? helpId : undefined} className="accent-accent shrink-0" checked={defaults[f]} onChange={e => setDefault(f, e.target.checked)} />}
+          <PreferenceToggle aria-label={readingFeatures[f]} aria-describedby={f === 'speakers' ? helpId : undefined}
+            className="accent-accent shrink-0" checked={defaults[f]} onChange={e => setDefault(f, e.target.checked)} />
         </label>
         {f === 'speakers' && <p id={helpId} className="text-muted mb-2 leading-relaxed">{speakerNotesHelp}</p>}
-        </div>)}
-      </div>}
-    </div>
+        {separate.map(id => <p key={id} className="text-muted mb-1">{id} is kept {overrides[id][f] ? 'on' : 'off'} in Settings.</p>)}
+      </div>
+    })}
+    <button type="button" className="mt-2 w-full border-t border-line pt-2 text-left text-accent hover:underline"
+      onClick={() => { close(); openSettings(true) }}>More display settings…</button>
+  </>}</DisplayMenu>
+}
+
+/** The phone keeps its numbering switches here. On desktop they are in Settings. */
+export function InterlinearDisplay({ edition }: { edition: string }) {
+  if (import.meta.env.VITE_STUDY_MOBILE !== 'true') return <TextSize className="flex items-center gap-2 text-xs text-muted" />
+  return <DisplayMenu>{() => <DisplayChoices editions={[{ id: edition, label: edition }]} features={numbering} />}</DisplayMenu>
 }
 
 export function ReadingTools({ range }: { range: StudyRange }) {

@@ -1,4 +1,26 @@
 import { useAppStore, type Theme } from '@/store/useAppStore'
+import { MoonIcon, SunIcon } from './icons'
+
+const themes: { id: Theme; label: string; title: string }[] = [
+  { id: 'light', label: 'Light', title: 'Light theme' },
+  { id: 'dark', label: 'Dark', title: 'Dark theme' },
+  { id: 'eink', label: 'E-ink', title: 'High contrast, for E-ink screens' }
+]
+
+export function ThemeButtons({ className }: { className?: string }) {
+  const theme = useAppStore(s => s.theme)
+  const setTheme = useAppStore(s => s.setTheme)
+  return <div role="group" aria-label="Theme" className={className}>
+    <span>Theme</span>
+    <span className="flex gap-0.5 rounded-md border border-line p-0.5">
+      {themes.map(({ id, label, title }) => <button key={id} type="button" title={title} aria-pressed={theme === id}
+        onClick={() => setTheme(id)}
+        className={`flex items-center gap-1.5 rounded px-2.5 py-1 ${theme === id ? 'bg-accent-soft font-medium text-accent' : 'text-muted hover:bg-elevated'}`}>
+        {id === 'light' && <SunIcon className="h-4 w-4" />}{id === 'dark' && <MoonIcon className="h-4 w-4" />}{label}
+      </button>)}
+    </span>
+  </div>
+}
 
 export default function ThemeSelect({ className }: { className?: string }) {
   const theme = useAppStore(s => s.theme)

@@ -458,7 +458,7 @@ describe('passage navigation', () => {
     expect(readingEdition(useAppStore.getState())).toBe('LXX')
     expect(getInterlinear.mock.lastCall?.slice(0, 3)).toEqual(['Ps', 50, 'LXX'])
     expect(select.value).toBe('')
-    expect(host.querySelector('[role="status"]')?.textContent).toMatch(/Psalms? 50:3 in LXX/)
+    expect([...host.querySelectorAll('[role="status"]')].map(e => e.textContent).join(' · ')).toMatch(/Psalms? 50:3 in LXX/)
     await act(async () => state.toggleInterlinear())
     expect(readingEdition(useAppStore.getState())).toBe('KJV')
   })

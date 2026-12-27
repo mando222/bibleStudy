@@ -146,13 +146,15 @@ export default function ChatDrawer(): JSX.Element {
   const refreshStatus = (): void => {
     window.ai
       ?.status()
-      .then(setStatus)
+      .then(changeStatus)
       .catch(() => setStatus(null))
   }
-  // Contact the server only when the reader opens the assistant, never at launch.
+  // Contact the server only when the reader opens the assistant, never at launch. Settings can
+  // change the server too, so look again when they close.
+  const settingsOpen = useAppStore((s) => s.settingsOpen)
   useEffect(() => {
-    if (open) refreshStatus()
-  }, [open])
+    if (open && !settingsOpen) refreshStatus()
+  }, [open, settingsOpen])
   const changeStatus = (next: AiStatus): void => {
     setStatus(next)
     if (next.state !== 'none' && !next.config.chatModel) setShowServer(true) // still needs a model

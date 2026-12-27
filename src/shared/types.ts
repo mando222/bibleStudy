@@ -491,7 +491,7 @@ export interface GrammarLesson {
   exercises: GrammarExercise[]
 }
 
-// ---- Update check (the app's only network call — see src/main/updates.ts) ----
+// ---- Update check (see src/main/updates.ts) ----
 export interface UpdateInfo {
   current: string // the running version
   latest: string // the newest published release, without the "v"
@@ -499,7 +499,13 @@ export interface UpdateInfo {
   releaseUrl: string
   downloadUrl: string // the installer for THIS platform, or the release page as a fallback
   assetName: string | null
+  /** This copy can replace itself: download, then restart. Otherwise the reader runs the installer. */
+  canInstall: boolean
+  /** Replacing itself with this version was tried and didn't work. */
+  installFailed: boolean
 }
+/** An update that is ready to restart into, or why it isn't. */
+export type UpdateReady = { ok: true; version: string } | { ok: false; error: string }
 export interface UpdatePrefs {
   checkOnLaunch: boolean
 }
@@ -517,10 +523,14 @@ export interface UpdatesApi {
   setPrefs(patch: Partial<UpdatePrefs>): Promise<UpdatePrefs>
   /** Stop offering this version until a newer one appears. */
   dismiss(version: string): Promise<void>
-  /** Open the installer in the user's browser. The app never executes it. */
+  /** Download the installer in the user's browser instead. */
   openDownload(url: string): Promise<void>
   /** Fetch the installer into the Downloads folder while the app keeps running. */
   download(url: string, assetName: string): Promise<UpdateDownload>
+  /** Download the newest release and get it ready, while the app keeps running. */
+  prepare(): Promise<UpdateReady>
+  /** Save open notes, close, and reopen as the version made ready. */
+  restart(): Promise<void>
   cancelDownload(): Promise<void>
   /** Show the finished download in the file manager. Only ever the file we just wrote. */
   revealDownload(): Promise<void>

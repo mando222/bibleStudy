@@ -28,7 +28,7 @@ The app code uses the MIT License. The bundled texts and reference works carry t
 
 ### Updating
 
-On desktop, open **About → Check now**. When an update is available, download the installer, quit the app, and install the new version over the existing copy. On Android, open the **Settings** gear and choose **App updates → Check now → Download update**. Tap **Install update** and confirm in Android. Updating in place preserves your notes and highlights. [Detailed installation guide](docs/INSTALL.md) · [Android guide](docs/ANDROID.md)
+On desktop, choose **Download** when the app offers a new version, then **Restart**. To look for one yourself, open **Settings → Updates → Check now**. Versions up to 0.7.0, and the `.deb` package, need the new installer: download it, quit the app, and install it over the existing copy. On Android, open the **Settings** gear and choose **App updates → Check now → Download update**. Tap **Install update** and confirm in Android. Updating in place preserves your notes and highlights. [Detailed installation guide](docs/INSTALL.md) · [Android guide](docs/ANDROID.md)
 
 <details>
 <summary>Run the desktop app from source</summary>

@@ -6,10 +6,14 @@ type Stage =
   | { at: 'idle' }
   | { at: 'downloading'; progress: UpdateProgress }
   | { at: 'done' }
+  | { at: 'ready'; version: string }
+  | { at: 'restarting' }
   | { at: 'error'; message: string }
 
 const mb = (bytes: number): string => (bytes / 1_048_576).toFixed(1)
 const isMac = navigator.userAgent.includes('Mac')
+const isWindows = navigator.userAgent.includes('Windows')
+const button = 'px-2.5 py-1 rounded-md bg-accent text-white text-xs font-medium hover:opacity-90 whitespace-nowrap'
 
 /** The download controls for a newer release found by a launch or manual check. */
 export default function UpdateBanner({ info, bannerRef, dismissed, onDismiss }: {
@@ -36,10 +40,25 @@ export default function UpdateBanner({ info, bannerRef, dismissed, onDismiss }: 
   const download = async (): Promise<void> => {
     if (!info.assetName) return
     setStage({ at: 'downloading', progress: { received: 0, total: 0 } })
+    if (info.canInstall) {
+      const res = await window.updates.prepare().catch(() => ({ ok: false as const, error: 'The update couldn’t be downloaded.' }))
+      setStage(res.ok ? { at: 'ready', version: res.version } : { at: 'error', message: res.error })
+      return
+    }
     const res = await window.updates
       ?.download(info.downloadUrl, info.assetName)
       .catch(() => ({ ok: false as const, error: 'Download failed.' }))
     setStage(res?.ok ? { at: 'done' } : { at: 'error', message: res?.error ?? 'Download failed.' })
+  }
+
+  const restart = async (): Promise<void> => {
+    setStage({ at: 'restarting' })
+    try {
+      await window.updates.restart()
+    } catch (e) {
+      const reason = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : ''
+      setStage({ at: 'error', message: reason || 'The app couldn’t restart. Try again.' })
+    }
   }
 
   const dismiss = (): void => {
@@ -59,6 +78,9 @@ export default function UpdateBanner({ info, bannerRef, dismissed, onDismiss }: 
       <span className="text-ink">
         Version <span className="font-semibold text-accent">{info.latest}</span> is available
         <span className="text-muted"> — you have {info.current}.</span>
+        {info.installFailed && stage.at === 'idle' && <span className="text-muted">
+          {' '}The app couldn’t install it by itself, so download the installer and open it.
+        </span>}
       </span>
 
       {info.notes && (
@@ -78,12 +100,22 @@ export default function UpdateBanner({ info, bannerRef, dismissed, onDismiss }: 
         <button
           onClick={() => void window.updates?.openDownload(info.downloadUrl)}
           title="Open the release page"
-          className="px-2.5 py-1 rounded-md bg-accent text-white text-xs font-medium hover:opacity-90 whitespace-nowrap"
+          className={button}
         >
           Update
         </button>
       ) : stage.at === 'downloading' ? (
         <Downloading progress={stage.progress} />
+      ) : stage.at === 'ready' ? (
+        <>
+          <span className="text-xs text-muted">
+            {stage.version} is ready.{' '}
+            {isWindows ? 'The app will close, then reopen by itself in a minute or two.' : 'Restart when it suits you.'}
+          </span>
+          <button onClick={() => void restart()} className={button}>Restart</button>
+        </>
+      ) : stage.at === 'restarting' ? (
+        <span role="status" className="text-xs text-muted whitespace-nowrap">Restarting…</span>
       ) : stage.at === 'done' ? (
         <>
           <span className="text-xs text-muted whitespace-nowrap">
@@ -91,7 +123,7 @@ export default function UpdateBanner({ info, bannerRef, dismissed, onDismiss }: 
           </span>
           <button
             onClick={() => void window.updates?.revealDownload()}
-            className="px-2.5 py-1 rounded-md bg-accent text-white text-xs font-medium hover:opacity-90 whitespace-nowrap"
+            className={button}
           >
             {isMac ? 'Show in Finder' : 'Show in folder'}
           </button>
@@ -104,7 +136,7 @@ export default function UpdateBanner({ info, bannerRef, dismissed, onDismiss }: 
           <button
             onClick={() => void download()}
             title={info.assetName}
-            className="px-2.5 py-1 rounded-md bg-accent text-white text-xs font-medium hover:opacity-90 whitespace-nowrap"
+            className={button}
           >
             {stage.at === 'error' ? 'Try again' : 'Download'}
           </button>
@@ -150,11 +182,7 @@ export default function UpdateBanner({ info, bannerRef, dismissed, onDismiss }: 
   )
 }
 
-/**
- * The app stays fully usable while this runs. That matters most on macOS, where a running app
- * can't replace its own bundle — so the download has to be able to finish now and be installed
- * later, rather than forcing a quit up front.
- */
+/** The app stays fully usable while this runs, so nobody has to stop reading to update. */
 function Downloading({ progress }: { progress: UpdateProgress }): JSX.Element {
   const pct = progress.total ? Math.round((progress.received / progress.total) * 100) : null
   return (
@@ -166,7 +194,7 @@ function Downloading({ progress }: { progress: UpdateProgress }): JSX.Element {
         />
       </div>
       <span className="text-xs text-muted tabular-nums whitespace-nowrap">
-        {pct === null ? `${mb(progress.received)} MB` : `${pct}%`}
+        {pct === null ? `${mb(progress.received)} MB` : pct === 100 ? 'Getting it ready…' : `${pct}%`}
       </span>
       <button
         onClick={() => void window.updates?.cancelDownload()}

@@ -86,7 +86,7 @@ Watch it under the repo's **Actions** tab (~15 minutes). When green, the Release
 - [ ] `npm run db:build` passes its assertions (needed whenever the data pipeline or schema changed).
 - [ ] `CHANGELOG.md` has a dated `## [x.y.z]` section describing this release in plain language.
 - [ ] `package.json` `version` matches that changelog section.
-- [ ] Any new bundled data source is credited in `docs/attribution.md` and the in-app About screen.
+- [ ] Any new bundled data source is credited in `docs/attribution.md` and in the app under Settings → Licenses (`src/shared/dataCredits.ts`).
 
 ---
 
@@ -111,7 +111,7 @@ The Linux runner builds a non-debuggable APK from the same checkout and database
 - **Test builds without releasing:** Actions tab → *Build installers* → **Run workflow**
   (`workflow_dispatch`). This builds all four platforms (downloadable from the run's *Artifacts*)
   but does **not** publish a Release, and does not require the changelog entry.
-- **The version is the app/installer version** shown in the About screen.
+- **The version is the app/installer version** shown in Settings.
 - **Cost:** private-repo macOS minutes bill at 10×, so keep it to a release or two a month. (Making
   the repo public makes CI free.)
 

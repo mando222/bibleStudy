@@ -4,10 +4,11 @@ import { createRoot } from 'react-dom/client'
 import { createJSONStorage } from 'zustand/middleware'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ReadingTools } from '../src/renderer/src/components/ReadingTools'
+import SettingsDialog from '../src/renderer/src/components/SettingsDialog'
 import { useAppStore } from '../src/renderer/src/store/useAppStore'
 import { compareLayout } from '../src/renderer/src/lib/layoutComparison'
 import { chooseColumn, editionDisplay, plainDisplay } from '../src/shared/readingDisplay'
-import type { ChapterContent, ChapterRef, Verse } from '../src/shared/types'
+import type { ChapterContent, ChapterRef, Translation, Verse } from '../src/shared/types'
 
 const range = { edition: 'BSB', book: 'Ps', chapter: 23, firstVerse: 1 }
 let host: HTMLDivElement, root: ReturnType<typeof createRoot>
@@ -33,9 +34,20 @@ describe('reading display and atlas handoff', () => {
     expect(useAppStore.getState()).toMatchObject({ parallels: ['BSB'], studyInspector: null })
   })
   it('keeps an edition override independent of other switches, serializes it, and can restore the shared default', async () => {
-    await act(async () => root.render(createElement(ReadingTools, { range })))
-    await act(async () => host.querySelector<HTMLButtonElement>('button')!.click())
+    Object.assign(HTMLDialogElement.prototype, { showModal() {}, close() {} })
+    Object.assign(window, { api: { version: async () => '1.2.3' } })
+    useAppStore.setState({ parallels: ['BSB', 'KJV'],
+      translations: ['BSB', 'KJV'].map(id => ({ id, abbrev: id, name: id })) as Translation[] })
+    await act(async () => root.render(createElement('div', null, createElement(ReadingTools, { range }),
+      createElement(SettingsDialog, { updates: { update: null, onChecked() {}, onViewUpdate() {} } }))))
+    const press = (label: string) => act(async () => [...host.querySelectorAll('button')].find(b => b.textContent === label)!.click())
     const pick = (label: string) => [...host.querySelectorAll('label')].find(x => x.firstChild?.textContent === label)!
+    await press('Reading display ▾')
+    expect(pick('Literary layout')).toBeDefined()
+    expect(pick('Verse numbers')).toBeUndefined()
+    await press('More display settings…')
+    expect(host.querySelector('[aria-label="Reading display preferences"]')).toBeNull()
+    expect(pick('Verse numbers')).toBeDefined()
     const change = async (el: HTMLSelectElement, value: string) => { await act(async () => { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })) }) }
     const all = () => useAppStore.getState()
     expect(all().displayDefaults).toEqual(plainDisplay)
@@ -45,8 +57,18 @@ describe('reading display and atlas handoff', () => {
     expect(editionDisplay(all().displayDefaults, all().displayOverrides, 'BSB').literary).toBe(true)
     expect(editionDisplay(all().displayDefaults, all().displayOverrides, 'KJV')).toEqual(plainDisplay)
     expect(JSON.parse(saved.get('obs-app-state')!).state.displayOverrides).toEqual({ KJV: { literary: false } })
+    await act(async () => all().setSettingsOpen(false))
+    await press('Reading display ▾')
+    expect(host.textContent).toContain('KJV is kept off in Settings.')
+    await press('More display settings…')
+    // An original text shown in the interlinear has numbering and nothing else to choose.
+    await change(pick('Apply to').querySelector('select')!, 'NA')
+    expect(pick('Literary layout')).toBeUndefined()
+    await change(pick('Verse numbers').querySelector('select')!, 'off')
+    expect(all().displayOverrides).toEqual({ KJV: { literary: false }, NA: { verseNumbers: false } })
+    await change(pick('Apply to').querySelector('select')!, 'KJV')
     await change(pick('Literary layout').querySelector('select')!, 'default')
-    expect(all().displayOverrides).toEqual({})
+    expect(all().displayOverrides).toEqual({ NA: { verseNumbers: false } })
   })
   it('restores older reading preferences with the same visible headings and verse and chapter numbers', async () => {
     const older = {

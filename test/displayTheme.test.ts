@@ -3,7 +3,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
 import TextSize from '../src/renderer/src/components/TextSize'
-import ThemeSelect from '../src/renderer/src/components/ThemeSelect'
+import ThemeSelect, { ThemeButtons } from '../src/renderer/src/components/ThemeSelect'
 import TopBar from '../src/renderer/src/components/TopBar'
 import { useTheme } from '../src/renderer/src/hooks/useTheme'
 import { textScales, useAppStore } from '../src/renderer/src/store/useAppStore'
@@ -61,6 +61,22 @@ it('returns from dark to the reader’s own daytime theme, including one saved b
     await act(async () => useAppStore.getState().setTheme('light'))
     await press()
     await press()
+    expect(useAppStore.getState().theme).toBe('light')
+  } finally { await act(async () => root.unmount()) }
+})
+
+it('switches between light, dark and E-ink from Settings', async () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  try {
+    useAppStore.setState(useAppStore.getInitialState(), true)
+    await act(async () => root.render(createElement(ThemeButtons, {})))
+    const pressed = () => container.querySelector('[aria-pressed="true"]')?.textContent
+    expect(pressed()).toBe('Light')
+    for (const label of ['Dark', 'E-ink', 'Light']) {
+      await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent === label)!.click())
+      expect(pressed()).toBe(label)
+    }
     expect(useAppStore.getState().theme).toBe('light')
   } finally { await act(async () => root.unmount()) }
 })
