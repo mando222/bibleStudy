@@ -140,10 +140,19 @@ function parseDictJs(src: string): Record<string, Record<string, string>> {
   return JSON.parse(src.slice(start, end + 1))
 }
 
+const digest = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex')
+
+/** The Greek editions used to check word order are in the public domain and kept with the project,
+ * so a build does not depend on the publisher's website. */
+function readGreekEdition(name: 'SCR-ASCII.ZIP' | 'BYZ-ASCII.ZIP'): Buffer {
+  const bytes = readFileSync(join(HERE, 'assets', 'greek-order', name))
+  if (digest(bytes) !== wordSourceHashes[name]) throw new Error(`${name} does not match its recorded checksum.`)
+  return bytes
+}
+
 async function downloadCached(name: string, url: string): Promise<string> {
   const p = join(HERE, 'sources', name)
   const expected = (wordSourceHashes as Record<string,string>)[name]
-  const digest = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
   if (!existsSync(p) || (expected && digest(readFileSync(p)) !== expected)) {
     const r = await fetch(url)
     if (!r.ok) throw new Error(`GET ${name} → ${r.status}`)
@@ -162,8 +171,7 @@ async function downloadCached(name: string, url: string): Promise<string> {
 async function buildGreekEditions(db: DatabaseSync, frequencies: WordFrequencyIndex): Promise<number> {
   const printed: Record<string, Map<string, string[]>> = {}
   for (const [edition, archive] of [['TR', 'SCR-ASCII.ZIP'], ['BYZ', 'BYZ-ASCII.ZIP']] as const) {
-    const path = await downloadCached(archive, 'https://www.byztxt.com/download/' + archive)
-    printed[edition] = readPrintedOrder(readFileSync(path), edition)
+    printed[edition] = readPrintedOrder(readGreekEdition(archive), edition)
   }
   const uncertainOrder = db.prepare('INSERT INTO greek_order_uncertainties VALUES (?,?,?,?)')
   const ins = db.prepare(

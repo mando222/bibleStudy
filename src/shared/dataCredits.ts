@@ -21,7 +21,7 @@ export const ORIGINALS: Source[] = [
   { what: 'Masoretic Hebrew (TAHOT)', detail: 'Amalgamated Hebrew OT', license: 'CC BY 4.0 — STEPBible / Tyndale House', url: 'https://github.com/STEPBible/STEPBible-Data' },
   { what: 'Word frequency and grammatical forms', detail: 'Original TAGNT and TAHOT word records; abbreviated grammar labels from TEGMC and TEHMC', license: 'CC BY 4.0 — STEPBible / Tyndale House', url: 'https://github.com/STEPBible/STEPBible-Data' },
   { what: 'Greek NT editions (TAGNT)', detail: 'NA28, Scrivener 1894 and Robinson–Pierpont 2005 readings represented in TAGNT', license: 'CC BY 4.0 — STEPBible / Tyndale House', url: 'https://github.com/STEPBible/STEPBible-Data' },
-  { what: 'Greek NT word order checks', detail: 'Scrivener 1894 and Robinson–Pierpont 2005, one verse per line', license: 'Reference transcriptions from BYZTXT.com', url: 'https://www.byztxt.com/downloads.html' },
+  { what: 'Greek NT word order checks', detail: 'Scrivener 1894 and Robinson–Pierpont 2005, one verse per line', license: 'Public Domain — BYZTXT.com', url: 'https://www.byztxt.com/downloads.html' },
   { what: 'Verse numbering', detail: 'Swete and English passage correspondences from TVTMS', license: 'CC BY 4.0 — STEPBible / Tyndale House', url: 'https://github.com/STEPBible/STEPBible-Data/tree/master/Versification' },
   { what: 'Septuagint (Greek OT)', detail: 'Swete — via Open Greek and Latin / First1KGreek', license: 'CC BY-SA 4.0 — nathans/lxx-swete', url: 'https://github.com/nathans/lxx-swete' },
   { what: "Strong's Greek & Hebrew lexicons", detail: 'Strong (1890/1894), JSON', license: 'CC BY-SA — OpenScriptures', url: 'https://github.com/openscriptures/strongs' },

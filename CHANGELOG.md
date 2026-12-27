@@ -14,7 +14,9 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 ## [Unreleased]
 
-_Nothing yet._
+### Changed
+
+- The credits now say that the two Greek New Testaments used to check word order are in the public domain.
 
 ## [0.7.0] - 2026-12-27
 
