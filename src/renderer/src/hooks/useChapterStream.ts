@@ -73,6 +73,8 @@ export function useChapterStream(container: RefObject<HTMLDivElement>, ref: Chap
     if (!el) return
     const preceding = el.querySelector<HTMLElement>('[data-flow-before]')
     const reconcile = () => {
+      // A hidden reader measures zero. Adjusting to that would move the page when it is shown again.
+      if (el.closest('[hidden]')) return
       const height = preceding?.offsetHeight ?? 0
       if (previous.current?.active !== active) {
         const resume = crossing.current?.active === active ? crossing.current : null
@@ -93,6 +95,11 @@ export function useChapterStream(container: RefObject<HTMLDivElement>, ref: Chap
     observer.observe(el)
     return () => observer.disconnect()
   }, [container, active, windowKey, sequence, buffered])
+
+  /** Accept the present layout after the caller has already put the reader's verse back in place. */
+  const settle = useCallback(() => {
+    if (previous.current) previous.current.height = container.current?.querySelector<HTMLElement>('[data-flow-before]')?.offsetHeight ?? 0
+  }, [container])
 
   function enter(page: Chapter, verse: number, selected: boolean) {
     const el = container.current
@@ -128,5 +135,5 @@ export function useChapterStream(container: RefObject<HTMLDivElement>, ref: Chap
     enter(page, verse, false)
     return true
   }
-  return { pages, lastChapter: sequence.at(-1), enter, crossBoundary, input: () => { userScroll.current = true } }
+  return { pages, lastChapter: sequence.at(-1), enter, crossBoundary, settle, input: () => { userScroll.current = true } }
 }

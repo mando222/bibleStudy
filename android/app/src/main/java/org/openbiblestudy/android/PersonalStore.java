@@ -408,10 +408,7 @@ final class PersonalStore implements AutoCloseable {
             case "deleteImport":
                 return transaction(
                         () -> {
-                            String key = p.getString("id");
-                            exec(db, "DELETE FROM imported_verses WHERE translation_id=?", key);
-                            exec(db, "DELETE FROM imported_translations WHERE id=?", key);
-                            imports.invalidate(key);
+                            imports.remove(p.getString("id"));
                             return null;
                         });
             case "markdown":

@@ -23,6 +23,7 @@ export default function TopBar(): JSX.Element {
   const [choosingPassage, setChoosingPassage] = useState(false)
   const theme = useAppStore((s) => s.theme)
   const setTheme = useAppStore((s) => s.setTheme)
+  const dayTheme = useAppStore((s) => s.dayTheme)
   const strongsVisible = useAppStore((s) => s.strongsVisible)
   const toggleStrongs = useAppStore((s) => s.toggleStrongs)
   const restoring = useAppStore((s) => s.restoreSourceWords)
@@ -145,9 +146,9 @@ export default function TopBar(): JSX.Element {
       <HistoryPanel />
 
       <button
-        onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+        onClick={() => setTheme(theme === 'dark' ? dayTheme : 'dark')}
         className="p-2 rounded-md hover:bg-elevated text-muted"
-        title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+        title={theme !== 'dark' ? 'Switch to dark theme' : dayTheme === 'eink' ? 'Switch to E-ink theme' : 'Switch to light theme'}
       >
         {theme !== 'dark' ? <MoonIcon className="w-4 h-4" /> : <SunIcon className="w-4 h-4" />}
       </button>

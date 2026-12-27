@@ -1,4 +1,5 @@
 import { studyStorageKey } from '../lib/studyPreferences'
+import { readerViewKey, readPosition } from '../lib/readingPosition'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { mapPassage } from '@shared/passageMapping'
@@ -12,6 +13,8 @@ import { BOOK_BY_ID } from '@shared/books'
 import type { Edition, Translation, ChatCitation, SearchHit, SourceWord } from '@shared/types'
 
 export type Theme = 'light' | 'dark' | 'eink'
+/** Reading text sizes, relative to the standard size. */
+export const textScales = [0.8, 0.9, 1, 1.15, 1.3, 1.5, 1.75, 2] as const
 export type StudyTab = 'lexicon' | 'notes' | 'search' | 'apparatus' | 'crossrefs'
 /** Far-right workspace tabs. 'bible' is the reader; the rest are their own full-window views. */
 export type Activity = 'bible' | 'genealogies' | 'timelines' | 'maps' | 'words' | 'learn'
@@ -20,7 +23,7 @@ export type StudyInspector = { mode: 'context' | 'compare'; range: StudyRange }
 export type NavigationRange = Required<ScripturePassage> & { edition: string; interlinear: boolean }
 
 /** Which sub-module of the Learn (Greek & Hebrew) activity is showing. */
-export type LearnModule = 'alphabet' | 'flashcards' | 'drills' | 'grammar'
+export type LearnModule = 'course' | 'alphabet' | 'flashcards' | 'drills' | 'grammar'
 export type LearnLanguage = 'greek' | 'hebrew'
 
 /** A named entity the reader is currently looking at, fed to the assistant as live context. */
@@ -83,6 +86,10 @@ interface AppState {
   returnFromAtlas: () => void
   theme: Theme
   setTheme: (theme: Theme) => void
+  /** The theme the toolbar button returns to after dark. */
+  dayTheme: Exclude<Theme, 'dark'>
+  textScale: number
+  setTextScale: (scale: number) => void
 
   // Far-right activity rail: which workspace is showing.
   activity: Activity
@@ -225,6 +232,19 @@ export function originalTextEdition(s: OriginalTextState, testament: 'OT' | 'NT'
   return order.find(available) ?? ''
 }
 
+/** Carry the verse on screen into the other view. Both views keep their own scroll position otherwise. */
+function placeInView(s: AppState): Partial<AppState> {
+  const seen = readPosition()
+  if (!seen || seen.viewKey !== readerViewKey(s) || Boolean(seen.interlinear) !== s.interlinear) return { scrollToVerse: s.activeVerse }
+  const { book, chapter, verse, translation } = seen
+  const reference = s.referenceEdition || s.primary
+  // An imported numbering cannot be matched to other editions, so do not adopt it by scrolling alone.
+  if (translation.startsWith('imp_') && translation !== reference) return { scrollToVerse: s.activeVerse }
+  const matched = mapPassage({ book, chapter, verse }, translation, readingEdition({ ...s, interlinear: !s.interlinear }, book))
+  return { book, chapter, referenceEdition: translation, activeVerse: matched && verse, scrollToVerse: matched && verse,
+    ...(s.navigationRange?.book === book ? {} : { navigationRange: null }) }
+}
+
 /** The edition whose native chapter numbers appear in the book navigator. */
 export function readingEdition(s: Pick<AppState, 'book' | 'primary' | 'interlinear'> & OriginalTextState, book = s.book): string {
   if (!s.interlinear) return s.primary
@@ -235,6 +255,9 @@ export const useAppStore = create<AppState>()(
   persist(
     (set, get) => ({
       theme: 'light',
+      dayTheme: 'light',
+      textScale: 1,
+      setTextScale: (textScale) => set({ textScale }),
       displayDefaults: plainDisplay,
       displayOverrides: {},
       setDisplayDefault: (feature, value) => set(s => ({ displayDefaults: { ...s.displayDefaults, [feature]: value } })),
@@ -261,7 +284,7 @@ export const useAppStore = create<AppState>()(
           ...(range ? { book: range.book, chapter: range.chapter, referenceEdition: range.edition, navigationRange: null,
             activeVerse: range.firstVerse ?? null, scrollToVerse: range.firstVerse ?? null } : {}) }
       }),
-      setTheme: (theme) => set({ theme }),
+      setTheme: (theme) => set(theme === 'dark' ? { theme } : { theme, dayTheme: theme }),
       activity: 'bible',
       setActivity: (activity) => set({ activity, profileOrigin: null, atlasTarget: null, atlasOrigin: null, focusPlaceId: null }),
       profileOrigin: null,
@@ -318,7 +341,7 @@ export const useAppStore = create<AppState>()(
       activeNotebookFile: null,
       setActiveNotebookFile: (activeNotebookFile) => set({ activeNotebookFile }),
 
-      learnModule: 'alphabet',
+      learnModule: 'course',
       setLearnModule: (learnModule) => set({ learnModule }),
       learnLanguage: 'greek',
       setLearnLanguage: (learnLanguage) => set({ learnLanguage }),
@@ -334,7 +357,7 @@ export const useAppStore = create<AppState>()(
       strongsVisible: false,
       toggleStrongs: () => set({ strongsVisible: !get().strongsVisible }),
       interlinear: false,
-      toggleInterlinear: () => set({ interlinear: !get().interlinear, studyInspector: null }),
+      toggleInterlinear: () => set(s => ({ ...placeInView(s), interlinear: !s.interlinear, studyInspector: null })),
       originalEditions: null,
       setOriginalEditions: (originalEditions) => set({ originalEditions }),
       interlinearEdition: '',
@@ -494,6 +517,8 @@ export const useAppStore = create<AppState>()(
           }
         }
         return { ...current, ...previous, displayDefaults: defaults, displayOverrides: overrides,
+          dayTheme: previous.dayTheme ?? (previous.theme === 'eink' ? 'eink' : 'light'),
+          textScale: textScales.find(scale => scale === previous.textScale) ?? 1,
           sourceFormIds: normalizeSourceFormIds(previous.sourceFormIds),
           preferredTextOrder: normalizeTextPreference(previous.preferredTextOrder) }
       },
@@ -515,6 +540,8 @@ export const useAppStore = create<AppState>()(
         : {}),
       partialize: (s) => ({
         theme: s.theme,
+        dayTheme: s.dayTheme,
+        textScale: s.textScale,
         displayDefaults: s.displayDefaults,
         displayOverrides: s.displayOverrides,
         preferredTextOrder: s.preferredTextOrder,

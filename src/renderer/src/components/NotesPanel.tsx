@@ -82,13 +82,13 @@ function ChapterNotes({book, chapter, edition}: {book: string; chapter: number; 
     setPendingDelete(null)
     setWriteError('')
     setEditing(id)
-    setDraft(readNoteDraft(sessionStorage, draftKey(id), 'plain') ?? { base: body, text: body })
+    setDraft(readNoteDraft(localStorage, draftKey(id), 'plain') ?? { base: body, text: body })
   }
   const changeText = (note: Note, value: string, base = draft.base): void => {
     const next = { base, text: value }
     setDraft(next)
-    if (value === note.body) sessionStorage.removeItem(draftKey(note.id))
-    else sessionStorage.setItem(draftKey(note.id), JSON.stringify(next))
+    if (value === note.body) localStorage.removeItem(draftKey(note.id))
+    else localStorage.setItem(draftKey(note.id), JSON.stringify(next))
     setPendingDelete(null)
   }
   const saveEdit = async (note: Note): Promise<void> => {
@@ -100,7 +100,7 @@ function ChapterNotes({book, chapter, edition}: {book: string; chapter: number; 
     setWriteError('')
     try {
       await window.api.saveNote({ id, book, chapter, verse, body })
-      if (readNoteDraft(sessionStorage, draftKey(id), 'plain')?.text === text) sessionStorage.removeItem(draftKey(id))
+      if (readNoteDraft(localStorage, draftKey(id), 'plain')?.text === text) localStorage.removeItem(draftKey(id))
       setEditing(null)
       bump()
     } catch {
@@ -112,7 +112,7 @@ function ChapterNotes({book, chapter, edition}: {book: string; chapter: number; 
     setWriteError('')
     try {
       await window.api.deleteNote(id)
-      sessionStorage.removeItem(draftKey(id))
+      localStorage.removeItem(draftKey(id))
       setPendingDelete(null)
       setEditing(null)
       bump()
@@ -155,7 +155,7 @@ function ChapterNotes({book, chapter, edition}: {book: string; chapter: number; 
             {editing !== n.id && (
               <div className="flex gap-2 text-[11px]">
                 <button disabled={writing} onClick={() => startEdit(n.id, n.body)} className="text-muted hover:text-accent">
-                  {sessionStorage.getItem(draftKey(n.id)) === null ? 'Edit' : 'Resume draft'}
+                  {localStorage.getItem(draftKey(n.id)) === null ? 'Edit' : 'Resume draft'}
                 </button>
                 <button onClick={() => setPendingDelete(n.id)} className="text-muted hover:text-red-500">
                   Delete
@@ -178,7 +178,7 @@ function ChapterNotes({book, chapter, edition}: {book: string; chapter: number; 
               />
               {draftNeedsReview(draft, n.body) && <NoteDraftReview saved={n.body} review={() => changeText(n, text, n.body)} />}
               <div className="flex justify-end gap-2 mt-1.5">
-                <button disabled={writing} onClick={() => { sessionStorage.removeItem(draftKey(n.id)); setPendingDelete(null); setEditing(null) }} className="px-2 py-1 text-xs text-muted hover:text-ink">
+                <button disabled={writing} onClick={() => { localStorage.removeItem(draftKey(n.id)); setPendingDelete(null); setEditing(null) }} className="px-2 py-1 text-xs text-muted hover:text-ink">
                   {text === n.body ? 'Cancel' : 'Discard draft'}
                 </button>
                 <button

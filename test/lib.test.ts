@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  canonicalRefs,
   normStrongs,
   normGreek,
   normHebrew,
@@ -12,10 +13,18 @@ import {
   packTags,
   unpackTags,
   stemWord,
+  studyGloss,
   wordKey,
   type PivotWord
 } from '../data-pipeline/lib'
 import { foldLatinHomoglyphs } from '../src/shared/originalText'
+
+describe('canonicalRefs', () => {
+  it('puts the earliest verse first, by Bible order rather than spelling', () => {
+    expect(canonicalRefs(['1Chr.10.13', 'Rev.1.1', 'Gen.1.10', 'Gen.1.2', 'Exod.3.4']))
+      .toEqual(['Gen.1.2', 'Gen.1.10', 'Exod.3.4', '1Chr.10.13', 'Rev.1.1'])
+  })
+})
 
 describe('normStrongs', () => {
   it('strips leading zeros and trailing letters', () => {
@@ -296,5 +305,29 @@ describe('derived word tags', () => {
     ]
     expect(packTags(tags)).toBe('H3068 + - G26')
     expect(unpackTags(packTags(tags))).toEqual(tags)
+  })
+})
+
+describe('studyGloss', () => {
+  const uses = (counts: Record<string, number>) => new Map(Object.entries(counts))
+
+  it('teaches the sense the text uses, not a rare one listed first', () => {
+    expect(studyGloss(['excitement', 'city'], uses({ 'the city': 90, 'city of': 40, excitement: 1 }))).toBe('city')
+  })
+
+  it('keeps the first sense when nothing clearly outweighs it', () => {
+    expect(studyGloss(['kindness', 'shame'], uses({ 'covenant loyalty': 200, 'a shame': 1 }))).toBe('kindness')
+    expect(studyGloss(['which', 'as which'], uses({ which: 80, 'as which': 5 }))).toBe('which')
+  })
+
+  it('adds a narrower sense only when the text mostly uses it', () => {
+    expect(studyGloss(['face: anger', 'face: nose', 'face'], uses({ 'anger his': 60, face: 10 }))).toBe('face, anger')
+    expect(studyGloss(['son: child'], uses({ 'son of': 90, child: 2 }))).toBe('son')
+  })
+
+  it('writes dictionary shorthand as plain words', () => {
+    expect(studyGloss(['in/on/among'], uses({ in: 9 }))).toBe('in, on, among')
+    expect(studyGloss(['Feast|Festival of Booths'], uses({}))).toBe('Festival of Booths')
+    expect(studyGloss([], uses({}))).toBeNull()
   })
 })

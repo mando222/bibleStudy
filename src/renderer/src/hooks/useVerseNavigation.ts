@@ -46,9 +46,14 @@ export function useVerseNavigation(
         // Scrolling the individual column keeps a parallel jump from moving its horizontal strip.
         container.current.scrollTop += el.getBoundingClientRect().top - container.current.getBoundingClientRect().top - 12
       } else {
-        const state = useAppStore.getState()
-        const instant = state.theme === 'eink' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-        el.scrollIntoView({ block: state.navigationRange ? 'start' : 'center', behavior: instant ? 'instant' : 'smooth' })
+        // Nearby chapters are still loading above and below. Adjusting for them cancels a smooth
+        // scroll part-way, so go straight there; the flash shows where the reader has arrived.
+        const chapter = container.current && activeChapter(container.current)
+        const opening = chapter !== container.current && chapter?.querySelector('[data-verse]') === el
+        // Centering a verse taller than the page would hide its first words.
+        const tall = !!container.current && el.offsetHeight > container.current.clientHeight
+        const start = opening || tall || useAppStore.getState().navigationRange
+        ;(opening && chapter || el).scrollIntoView({ block: start ? 'start' : 'center', behavior: 'instant' })
       }
       el.classList.add('verse-flash')
       window.setTimeout(() => el.classList.remove('verse-flash'), 1600)

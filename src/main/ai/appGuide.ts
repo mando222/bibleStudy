@@ -58,7 +58,12 @@ export const APP_GUIDE: GuideSection[] = [
   {
     title: "Highlight and take notes",
     keywords: "highlight note annotate color margin verse menu save",
-    body: "Click a verse's number to open its menu, then pick a highlight color or 'Add a note'. Notes and highlights are saved locally and stay with the verse. Your notes and highlights are preserved across app updates."
+    body: "Click a verse's number to open its menu, then pick a highlight color or 'Add a note'. A note is saved when you choose 'Save note' or close the menu; 'Discard draft' throws away what you typed. Notes and highlights are saved locally and stay with the verse. Your notes and highlights are preserved across app updates."
+  },
+  {
+    title: "Learn Greek or Hebrew",
+    keywords: "learn learning lesson lessons course teach beginner 30 thirty day days alphabet flashcards vocabulary drills",
+    body: "Open Learn in the left sidebar (Languages in the Library on Android) and choose Greek or Hebrew. For Greek, the 30-day course starts with the letters and John 1:1 and ends with all of 1 John. Each day has a warm-up, short notes, new words, a reading and a check. In the reading, choose Show the English to check yourself and select any Greek word for help. Your place is saved, and a day is one lesson at your own speed. New words also join the spaced reviews in Vocabulary. Alphabet, Vocabulary, Drills and Grammar are there for both languages."
   },
   {
     title: "Back up or restore your study work",
@@ -66,9 +71,24 @@ export const APP_GUIDE: GuideSection[] = [
     body: "Open About and find Study backup. Save backup creates an .obsbackup file. On the destination computer, choose Restore backup and restart. You can find your previous study work in the recovery backup shown before restart."
   },
   {
+    title: "Copy a verse",
+    keywords: "copy clipboard paste share quote verse text",
+    body: "Click a verse's number and choose 'Copy verse' to copy its text with the reference and translation. To copy several verses, select them in the reader and press Ctrl+C, or Cmd+C on a Mac."
+  },
+  {
+    title: "Change the text size",
+    keywords: "text size font bigger larger smaller zoom read print",
+    body: "Open 'Reading display' above the text, or Settings, and use the two A buttons beside 'Text size'. The size applies to every translation and to the interlinear."
+  },
+  {
+    title: "Go to the next or previous chapter",
+    keywords: "next previous chapter turn page forward back continue reading",
+    body: "Use the chapter names at the top right of the reader, such as 'John 4 ›', or keep scrolling: the next chapter follows on."
+  },
+  {
     title: "Search the Bible",
-    keywords: "search find keyword full text fts phrase lookup",
-    body: "Use the Search tab in the study pane to find words or phrases across the text. You can also ask the assistant to find where a theme or term appears — it searches by keyword and, once the semantic index is built, by meaning."
+    keywords: "search find keyword full text fts phrase lookup reference",
+    body: "Use the Search tab in the study pane to find words or phrases across the text. Type a reference such as John 3:16 and press Enter to go there. You can also ask the assistant to find where a theme or term appears — it searches by keyword and, once the semantic index is built, by meaning."
   },
   {
     title: "Read in chronological order",
@@ -78,7 +98,7 @@ export const APP_GUIDE: GuideSection[] = [
   {
     title: "Add your own translation (e.g. NKJV or NASB)",
     keywords: "import translation nkjv nasb module mysword esword own copy copyright licensed",
-    body: "Copyrighted translations like the NKJV and NASB can't be bundled, but you can import a copy you own (MySword or e-Sword modules) from the library/settings, and it will appear alongside the built-in translations."
+    body: "Copyrighted translations like the NKJV and NASB can't be bundled, but you can import a copy you own (MySword or e-Sword modules) from the library/settings, and it will appear alongside the built-in translations. If you remove one, your highlights in it are kept and return when you import it again."
   },
   {
     title: "Use the study assistant",

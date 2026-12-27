@@ -1,3 +1,4 @@
+import { BOOKS } from '../src/shared/books'
 import { foldLatinHomoglyphs } from '../src/shared/originalText'
 // One splitter, shared with the main process — see src/shared/verseUnits.ts for why.
 export { normSurface, splitVerseUnits, packTags, unpackTags } from '../src/shared/verseUnits'
@@ -6,6 +7,18 @@ export type { DerivedTag } from '../src/shared/verseUnits'
 
 // Pure text-processing helpers for the build pipeline — extracted so they can be unit-tested
 // independently (a bad transliteration/normalisation/sanitiser would silently corrupt the DB).
+
+const bookOrder = new Map(BOOKS.map((book, i) => [book.id, i]))
+
+/** Sort "Book.chapter.verse" references into Bible order. Some source lists append late additions
+ *  out of order, and the first entry is shown as where a person or place first appears. */
+export function canonicalRefs(refs: string[]): string[] {
+  const rank = (ref: string): number => {
+    const [book, chapter, verse] = ref.split('.')
+    return (bookOrder.get(book) ?? BOOKS.length) * 1e6 + Number(chapter) * 1e3 + Number(verse)
+  }
+  return [...refs].sort((a, b) => rank(a) - rank(b))
+}
 
 /** Normalise an extended Strong's ("H0430G", "{H1254A}", "G1722") → "H430" / "G1722", or null. */
 export function normStrongs(raw: string): string | null {
@@ -303,4 +316,48 @@ export function deriveVerseTags(
     const distinctSources = owner[i] !== -1 && owner[i - 1] !== -1 && owner[i] !== owner[i - 1]
     return { strongs, continues: !distinctSources }
   })
+}
+
+// Very common words whose dictionary shorthand would mislead a beginner. Each wording is how the
+// tagged text usually renders the word.
+export const beginnerGlosses: Record<string, string> = {
+  G444: 'person, man', G846: 'he, she, it', G1096: 'to become, happen', G1519: 'into, to', G3195: 'to be about to',
+  G3303: 'indeed, on the one hand', G3756: 'not',
+  H369: 'there is not', H413: 'to, toward', H853: '(marks the object)', H859: 'you', H1992: 'they', H5921: 'on, over',
+  H6310: 'mouth', H7130: 'midst, inner part'
+}
+
+/**
+ * The meaning to teach for a word. A lexicon can list several senses under one Strong's number, and
+ * the first is sometimes a rare one (H5892 opens with "excitement", not "city"). Keep the first unless
+ * the tagged text clearly prefers another. `uses` counts each English rendering in that text.
+ */
+export function studyGloss(senses: string[], uses: Map<string, number>): string | null {
+  const small = new Set(['to', 'a', 'an', 'the', 'of', 'be'])
+  const words = (gloss: string): string[] =>
+    gloss.toLowerCase().split(/[^\p{L}’']+/u).filter(Boolean).map(stemWord)
+  const total = [...uses.values()].reduce((sum, count) => sum + count, 0)
+  const support = (gloss: string): number => {
+    const all = words(gloss)
+    const wanted = new Set(all.some((w) => !small.has(w)) ? all.filter((w) => !small.has(w)) : all)
+    let score = 0
+    for (const [rendering, count] of uses) if (words(rendering).some((w) => wanted.has(w))) score += count
+    return score
+  }
+  const pick = (glosses: string[]): string =>
+    glosses.reduce((best, gloss) => {
+      const score = support(gloss)
+      const current = support(best)
+      const plainer = score > 0 && score === current && words(gloss).length < words(best).length
+      return plainer || (score > 2 * current && score >= total / 10) ? gloss : best
+    })
+  // "face: anger" is a headword and one narrower sense.
+  const parts = senses.map((sense) => sense.split(':').map((part) => part.trim())).filter(([head]) => head)
+  if (!parts.length) return null
+  const head = pick(parts.map(([word]) => word))
+  // Name the narrower sense too when the text mostly uses that one.
+  const usual = pick([head, ...parts.filter(([word, narrow]) => word === head && narrow).map((part) => part[1])])
+  return [...new Set([head, usual])]
+    .map((gloss) => gloss.replace(/\w+\|/g, '').replace(/\s*\/\s*/g, ', '))
+    .join(', ')
 }

@@ -34,12 +34,13 @@ vi.mock('electron', async () => {
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite')
 let temp: string, external: string
 
-function moduleFile(name: string, bad = false) {
+function moduleFile(name: string, bad = false, title?: string) {
   const path = join(temp, name, 'Example.bbl')
   mkdirSync(join(temp, name))
   const db = new DatabaseSync(path)
   try {
     db.exec("CREATE TABLE Bible(Book, Chapter, Verse, Scripture); INSERT INTO Bible VALUES (1,1,1,'Original verse')")
+    if (title) db.exec(`CREATE TABLE Details(Title, Abbreviation); INSERT INTO Details VALUES ('${title}', 'EX')`)
     if (bad) db.exec("INSERT INTO Bible VALUES(1,NULL,2,'Unreadable reference')")
   } finally { db.close() }
   return path
@@ -96,9 +97,35 @@ describe('study storage', () => {
     expect(user.getImportedComparisonVerse({ ...ref, verse: 2 })).toBeNull()
     user.saveHighlight({ translation: original.id, book: 'Gen', chapter: 1, verse: 1, color: 'yellow', startToken: null, endToken: null })
     user.deleteImported(original.id)
-    const replacement = user.importFromSqlite(moduleFile('replacement'))
-    expect(replacement.id).not.toBe(original.id)
-    expect(user.listHighlights({ translation: replacement.id, book: 'Gen', chapter: 1 })).toEqual([])
+    expect(user.listAllHighlights()).toHaveLength(1)
+    const highlights = (translation: string) => user.listHighlights({ translation, book: 'Gen', chapter: 1 })
+    // A different Bible never takes over another translation's highlights.
+    const other2 = user.importFromSqlite(moduleFile('different', false, 'Another Bible'))
+    expect(other2.id).not.toBe(original.id)
+    expect(highlights(other2.id)).toEqual([])
+    const again = user.importFromSqlite(moduleFile('again'))
+    expect(highlights(again.id)).toEqual([expect.objectContaining({ verse: 1, color: 'yellow' })])
+    // A second copy imported alongside starts without them.
+    const second = user.importFromSqlite(moduleFile('second'))
+    expect(second.id).not.toBe(again.id)
+    expect(highlights(second.id)).toEqual([])
+    for (const { id } of [other2, again, second]) user.deleteImported(id)
+  })
+
+  it('imports only the printed verse from MySword markup and e-Sword Rich Text', () => {
+    const path = join(temp, 'markup.bblx')
+    const db = new DatabaseSync(path)
+    // Android's importer runs the same cases in ModuleImportTest.java.
+    const cases: [string, string][] = JSON.parse(readFileSync('test/fixtures/imports/markup.json', 'utf8'))
+    try {
+      db.exec('CREATE TABLE Bible(Book, Chapter, Verse, Scripture)')
+      cases.forEach(([text], i) => db.prepare('INSERT INTO Bible VALUES (43,3,?,?)').run(i + 1, text))
+    } finally { db.close() }
+    const { id: translation } = user.importFromSqlite(path)
+    try {
+      expect(user.getImportedChapter({ translation, book: 'John', chapter: 3 }).verses.map(v => v.text))
+        .toEqual(cases.map(([, printed]) => printed))
+    } finally { user.deleteImported(translation) }
   })
 
   it('lists a partial imported chapter using its actual verse numbers in order', () => {

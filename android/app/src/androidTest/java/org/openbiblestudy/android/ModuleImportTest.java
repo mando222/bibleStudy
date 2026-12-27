@@ -52,6 +52,108 @@ public final class ModuleImportTest {
         }
     }
 
+    /** The desktop importer runs the same cases in test/studyBackup.test.ts. */
+    @Test public void keepsOnlyThePrintedVerseFromModuleMarkup() throws Exception {
+        JSONArray cases;
+        try (InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("markup.json")) {
+            cases = new JSONArray(read(in));
+        }
+        String[] texts = new String[cases.length()];
+        for (int index = 0; index < texts.length; index++) texts[index] = cases.getJSONArray(index).getString(0);
+        withStore((context, store) -> {
+            JSONArray verses = verses(store, importModule(context, store, "Markup", texts));
+            assertEquals(texts.length, verses.length());
+            for (int index = 0; index < texts.length; index++)
+                assertEquals(cases.getJSONArray(index).getString(1), verses.getJSONObject(index).getString("text"));
+        });
+    }
+
+    @Test public void highlightsReturnWithTheTranslationTheyMark() throws Exception {
+        withStore((context, store) -> {
+            String original = importModule(context, store, "Sample Bible", "In the beginning.");
+            store.handle("saveHighlight", place(original).put("verse", 1).put("color", "yellow"));
+            store.handle("deleteImport", new JSONObject().put("id", original));
+            assertEquals(0, verses(store, original).length());
+            JSONObject record = new JSONObject(StudyLibrary.scalar(
+                    store.db, "SELECT value FROM user_meta WHERE key=?", "removed_import:" + original));
+            assertEquals("Sample Bible", record.getString("name"));
+            assertEquals("SMP", record.getString("abbrev"));
+            assertTrue(record.getLong("removedAt") > 0);
+
+            String other = importModule(context, store, "Another Bible", "In the beginning.");
+            assertNotEquals(original, other);
+            assertEquals(0, highlights(store, other).length());
+            // A failed import must not use up the record.
+            assertThrows(Exception.class, () -> importModule(context, store, "Sample Bible", "&unknownName;"));
+
+            assertEquals(original, importModule(context, store, "Sample Bible", "In the beginning, again."));
+            assertEquals("In the beginning, again.", verses(store, original).getJSONObject(0).getString("text"));
+            assertEquals("yellow", highlights(store, original).getJSONObject(0).getString("color"));
+            // A second copy imported alongside starts without them.
+            String second = importModule(context, store, "Sample Bible", "In the beginning.");
+            assertNotEquals(original, second);
+            assertEquals(0, highlights(store, second).length());
+
+            // Nothing to reconnect, so nothing is remembered.
+            store.handle("deleteImport", new JSONObject().put("id", second));
+            assertEquals("0", StudyLibrary.scalar(
+                    store.db, "SELECT count(*) FROM user_meta WHERE key LIKE 'removed_import:%'"));
+        });
+    }
+
+    @Test public void reconnectsATranslationRemovedOnDesktop() throws Exception {
+        withStore((context, store) -> {
+            // The record as src/main/db/user.ts writes it, arriving in a restored backup.
+            exec(store.db, "INSERT INTO user_meta VALUES('removed_import:imp_desktop',"
+                    + "'{\"abbrev\":\"SMP\",\"name\":\"Sample Bible\",\"removedAt\":1766800000000}')");
+            assertEquals("imp_desktop", importModule(context, store, "Sample Bible", "In the beginning."));
+        });
+    }
+
+    private interface Check {
+        void run(Context context, PersonalStore store) throws Exception;
+    }
+
+    private static void withStore(Check check) throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        String profile = "import-test-" + UUID.randomUUID();
+        try (PersonalStore store = new PersonalStore(context, profile)) {
+            check.run(context, store);
+        } finally {
+            remove(folder(context, profile));
+        }
+    }
+
+    /** Import a made-up module whose Genesis 1 holds these verses. */
+    private static String importModule(Context context, PersonalStore store, String title, String... texts)
+            throws Exception {
+        File module = File.createTempFile("sample-", ".bblx", context.getCacheDir());
+        try {
+            try (SQLiteConnection db = new BundledSQLiteDriver().open(module.getPath())) {
+                exec(db, "CREATE TABLE Details(Title,Abbreviation)");
+                exec(db, "INSERT INTO Details VALUES(?,'SMP')", title);
+                exec(db, "CREATE TABLE Bible(Book,Chapter,Verse,Scripture)");
+                for (int index = 0; index < texts.length; index++)
+                    exec(db, "INSERT INTO Bible VALUES(1,1,?,?)", index + 1, texts[index]);
+            }
+            return store.imports.importFile(module, module.getName(), new JSONArray().put("Gen"), store).getString("id");
+        } finally {
+            module.delete();
+        }
+    }
+
+    private static JSONObject place(String translation) throws Exception {
+        return new JSONObject().put("translation", translation).put("book", "Gen").put("chapter", 1);
+    }
+
+    private static JSONArray verses(PersonalStore store, String translation) throws Exception {
+        return store.imports.chapter(place(translation)).getJSONArray("verses");
+    }
+
+    private static JSONArray highlights(PersonalStore store, String translation) throws Exception {
+        return (JSONArray) store.handle("highlights", place(translation));
+    }
+
     private static void remove(File path) {
         File[] children = path.listFiles();
         if (children != null) for (File child : children) remove(child);

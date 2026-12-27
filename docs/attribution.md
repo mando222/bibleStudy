@@ -76,6 +76,11 @@ The 0.4.0 word index uses the [July 18 snapshot of STEPBible](https://github.com
 
 ## Learn (Greek & Hebrew)
 
+- **30-day Greek course** — the notes, word lists, line-by-line English and questions
+  (`src/shared/learn/course/`) are **authored for this project** and distributed under the project
+  license. They are not taken from any published course. The Greek text and the word-by-word help are
+  rendered live from **STEPBible TAGNT (CC BY 4.0)**, and the translations offered for comparison are
+  the ones installed in the app.
 - **Greek grammar course** — the interactive "read real Greek early" lessons (explanations,
   vocabulary, exercises) are **authored for this project**. Each lesson's *reading* is a reference
   into the bundled tagged Greek New Testament and is rendered live from that data — the Greek text is

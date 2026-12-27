@@ -20,10 +20,13 @@ import { buildWordDirectory } from './wordDirectory'
 import { buildStudyIndex } from './studyIndex'
 import { foldLatinHomoglyphs } from '../src/shared/originalText'
 import {
+  beginnerGlosses,
+  canonicalRefs,
   cleanLexBody,
   normGreek,
   normHebrew,
   normStrongs,
+  studyGloss,
   translitGreek,
 } from './lib'
 
@@ -707,7 +710,7 @@ async function buildTheographic(
     const f = p.fields
     const id = f.personID as number | undefined
     if (id == null) continue
-    const sourceRefs = resolveVerses(f.verses)
+    const sourceRefs = canonicalRefs(resolveVerses(f.verses))
     // Theographic groups the ancestor, nation and land under person 2103. Among
     // its 149 citations only Genesis 19:37 identifies Moab, the son of Lot.
     const vs = id === 2103 ? sourceRefs.filter(ref => ref === 'Gen.19.37') : sourceRefs
@@ -759,7 +762,7 @@ async function buildTheographic(
     const f = pl.fields
     const id = f.placeID as number | undefined
     if (id == null) continue
-    const vs = resolveVerses(f.verses)
+    const vs = canonicalRefs(resolveVerses(f.verses))
     const win = placeWindow(f)
     const name = String(f.kjvName || f.esvName || f.placeLookup || `Place ${id}`).trim()
     // Some source alias fields contain a transcription note instead of a place name.
@@ -898,7 +901,7 @@ function buildVocab(db: DatabaseSync): number {
   const rows = db
     .prepare(
       `SELECT ot.strongs AS strongs, COUNT(*) AS freq, sl.lemma AS lemma, sl.translit AS translit,
-              sl.gloss AS kjv, sl.definition AS def
+              sl.definition AS def
        FROM original_tokens ot LEFT JOIN lexicon_headwords sl ON sl.id = ot.strongs
        WHERE ot.edition IN ('NA','MT') AND ot.strongs IS NOT NULL AND ot.strongs != ''
        GROUP BY ot.strongs`
@@ -908,9 +911,22 @@ function buildVocab(db: DatabaseSync): number {
     freq: number
     lemma: string | null
     translit: string | null
-    kjv: string | null
     def: string | null
   }[]
+  // Strong's own list of KJV renderings is alphabetical ("account" before "word"), so it cannot name a
+  // word's meaning. Use the Tyndale lexicons, choosing the sense the tagged text uses.
+  const senses = new Map<string, string[]>()
+  for (const { strongs, gloss } of db.prepare(`SELECT strongs, gloss FROM lexicon_entries
+    WHERE lexicon IN ('TBESG','TBESH') AND gloss != '' ORDER BY strongs, sort, id`)
+    .iterate() as IterableIterator<{ strongs: string; gloss: string }>) {
+    senses.set(strongs, [...(senses.get(strongs) ?? []), gloss])
+  }
+  const uses = new Map<string, Map<string, number>>()
+  for (const { strongs, gloss, n } of db.prepare(`SELECT strongs, gloss, COUNT(*) AS n FROM original_tokens
+    WHERE edition IN ('NA','MT') AND strongs IS NOT NULL AND gloss IS NOT NULL GROUP BY strongs, gloss`)
+    .iterate() as IterableIterator<{ strongs: string; gloss: string; n: number }>) {
+    uses.set(strongs, (uses.get(strongs) ?? new Map<string, number>()).set(gloss, n))
+  }
   const ins = db.prepare(
     `INSERT OR REPLACE INTO vocab (strongs,language,lemma,translit,gloss,frequency,testament)
      VALUES (?,?,?,?,?,?,?)`
@@ -925,7 +941,7 @@ function buildVocab(db: DatabaseSync): number {
       greek ? 'greek' : 'hebrew',
       r.lemma || r.strongs,
       r.translit,
-      clean(r.kjv) ?? clean(r.def),
+      beginnerGlosses[r.strongs] ?? studyGloss(senses.get(r.strongs) ?? [], uses.get(r.strongs) ?? new Map()) ?? clean(r.def),
       r.freq,
       greek ? 'NT' : 'OT'
     )
@@ -1434,6 +1450,13 @@ async function main(): Promise<void> {
   if (mosesVerses.length < 100 || !/^[A-Za-z0-9]+\.\d+\.\d+$/.test(mosesVerses[0] ?? ''))
     errors.push(`Moses verse refs unexpected: ${mosesVerses.length}, first=${mosesVerses[0]}`)
 
+  // The first reference is shown as where a person or place first appears.
+  for (const table of ['people', 'places']) {
+    const rows = db.prepare(`SELECT name, verses FROM ${table}`).all() as { name: string; verses: string }[]
+    const unordered = rows.filter((r) => JSON.stringify(canonicalRefs(JSON.parse(r.verses))) !== r.verses)
+    if (unordered.length) errors.push(`${table} with verses out of Bible order: ${unordered.map((r) => r.name).join(', ')}`)
+  }
+
   // v0.1.2: derived place windows, vocabulary, and grammar are present.
   const placeWin = (
     db.prepare('SELECT COUNT(*) n FROM places WHERE start_year IS NOT NULL').get() as { n: number }
@@ -1445,6 +1468,14 @@ async function main(): Promise<void> {
     db.prepare("SELECT COUNT(*) n FROM vocab WHERE language='greek'").get() as { n: number }
   ).n
   if (greekVocab < 1000) errors.push(`greek vocab too few: ${greekVocab}`)
+  // Flashcards and drills teach these meanings, so a wrong source must stop the build.
+  for (const [strongs, meaning] of Object.entries({
+    G3056: 'word', G2316: 'God', G1722: 'in', G4151: 'spirit', G3772: 'heaven',
+    H430: 'God', H5892: 'city', H1004: 'house', H2617: 'kindness', H7965: 'peace'
+  })) {
+    const taught = (db.prepare('SELECT gloss FROM vocab WHERE strongs=?').get(strongs) as { gloss: string } | undefined)?.gloss
+    if (taught?.split(', ')[0] !== meaning) errors.push(`vocab ${strongs} teaches "${taught}", expected "${meaning}"`)
+  }
   // Cross-references are best-effort (network); assert format only when present.
   const xrefN = (db.prepare('SELECT COUNT(*) n FROM cross_references').get() as { n: number }).n
   if (xrefN > 0) {

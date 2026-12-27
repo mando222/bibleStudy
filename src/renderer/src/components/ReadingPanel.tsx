@@ -1,4 +1,4 @@
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { readingEdition, useAppStore } from '@/store/useAppStore'
 import { mapChapterStart, mapPassage } from '@shared/passageMapping'
 import { BOOK_BY_ID } from '@shared/books'
@@ -7,6 +7,7 @@ import { chapterKey, useChapterStream } from '@/hooks/useChapterStream'
 import { useChapter } from '@/hooks/useChapter'
 import { useVerseNavigation } from '@/hooks/useVerseNavigation'
 import { useNavigationRange } from '@/hooks/useNavigationRange'
+import { measurePlace, passageChanged, useReadingPlace, type ReadingPlace } from '@/hooks/useReadingPlace'
 import { useHighlights, useNotes } from '@/hooks/useUserData'
 import { activeChapter, readerViewKey, readPosition, recordPosition, restorePosition, type ReadingPosition } from '@/lib/readingPosition'
 import { publishedCopy, publishedSelection } from '@/lib/scriptureSelection'
@@ -27,6 +28,7 @@ export default function ReadingPanel(): JSX.Element {
   const interlinear = useAppStore((s) => s.interlinear)
   const translations = useAppStore((s) => s.translations)
   const setParallels = useAppStore((s) => s.setParallels)
+  const textScale = useAppStore(s => s.textScale)
 
   const referenceEdition = useAppStore((s) => s.referenceEdition || s.primary)
   const activeVerse = useAppStore((s) => s.activeVerse)
@@ -71,12 +73,25 @@ export default function ReadingPanel(): JSX.Element {
   const [independent, setIndependent] = useState<{ key: string; columns: Record<string, { book: string; chapter: number }> } | null>(null)
   const current = anchor?.key === location ? anchor : null
   const source = current ?? { book, chapter, verse: activeVerse, edition: referenceEdition }
-  const mapped = parallels.map((edition) => source.verse == null
-    ? mapChapterStart(source, source.edition, edition)
-    : mapPassage({ ...source, verse: source.verse }, source.edition, edition))
+  // A column opened beside another starts at the verse on screen, which may be far from the selected one.
+  const lead = useRef<{ edition: string; book: string; chapter: number; verse: number; place: ReadingPlace } | null>(null)
+  useLayoutEffect(() => useAppStore.subscribe((s, previous) => {
+    if (passageChanged(s, previous)) lead.current = null
+    else if (s.parallels !== previous.parallels) {
+      const el = refs.current[driver.current ?? 0] ?? refs.current[0]
+      const place = el && measurePlace(el)
+      lead.current = place ? { edition: el.dataset.readerScroll!, book: el.dataset.readerBook!,
+        chapter: Number(el.dataset.readerChapter), verse: place.verse, place } : null
+    }
+  }), [])
+  const joined = lead.current
+  const aligned = joined ?? source
+  const mapped = parallels.map((edition) => aligned.verse == null
+    ? mapChapterStart(aligned, aligned.edition, edition)
+    : mapPassage({ ...aligned, verse: aligned.verse }, aligned.edition, edition))
   // An imported module can open alongside a chapter by its printed address. It scrolls independently.
   const held = independent?.key === JSON.stringify([book, chapter, referenceEdition, parallels, visit]) ? independent.columns : {}
-  const columns = mapped.map((native, i) => native ?? (source.edition.startsWith('imp_') || parallels[i].startsWith('imp_')
+  const columns = mapped.map((native, i) => native ?? (aligned.edition.startsWith('imp_') || parallels[i].startsWith('imp_')
     ? { ...(held[parallels[i]] ?? { book, chapter }), verse: null } : null))
   function keepIndependentColumns(index: number, page: { book: string; chapter: number }) {
     const edition = parallels[index]
@@ -107,6 +122,7 @@ export default function ReadingPanel(): JSX.Element {
     const peers = parallels.map((id) => mapPassage(passage, parallels[idx], id))
     if (peers.some((peer, i) => i !== idx && !parallels[idx].startsWith('imp_') && !parallels[i].startsWith('imp_') &&
       (peer?.chapter !== mapped[i]?.chapter || peer?.book !== mapped[i]?.book))) {
+      lead.current = null
       setAnchor({ key: location, edition: parallels[idx], ...passage })
     }
     peers.forEach((peer, i) => {
@@ -124,7 +140,7 @@ export default function ReadingPanel(): JSX.Element {
   }
 
   return (
-    <div ref={reader} className="h-full flex flex-col bg-bg">
+    <div ref={reader} style={{ '--scripture-size': 1.125 * textScale + 'rem' } as CSSProperties} className="h-full flex flex-col bg-bg">
       {range && <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-3 px-3 py-1 bg-panel border-b border-line text-sm">
         <span role="status" aria-label="Selected passage">{passageLabel(range)}
           {' · '}{translations.find(t => t.id === range.edition)?.abbrev ?? range.edition}</span>
@@ -152,7 +168,8 @@ export default function ReadingPanel(): JSX.Element {
               independent={!mapped[i]} onEnter={page => keepIndependentColumns(i, page)}
               initial={initial && !initial.interlinear && initial.translation === t ? initial : null}
               consumeInitial={consumeInitial} trackScroll={() => driver.current === i || (i === 0 && driver.current == null)}
-              alignTo={source.edition !== t && driver.current !== i ? mapped[i]?.verse ?? null : null}
+              alignTo={!joined && source.edition !== t && driver.current !== i ? mapped[i]?.verse ?? null : null}
+              joining={joined && mapped[i]?.verse != null ? { ...joined.place, verse: mapped[i].verse } : null}
               takeScrollControl={() => { driver.current = i }}
               registerRef={(el) => (refs.current[i] = el)} onScroll={() => onScroll(i)} />
           })}
@@ -283,6 +300,7 @@ interface ColumnProps {
   chapter: number
   independent: boolean
   alignTo: number | null
+  joining: ReadingPlace | null
   onEnter: (ref: { book: string; chapter: number }) => void
   initial: ReadingPosition | null
   consumeInitial: () => void
@@ -292,7 +310,7 @@ interface ColumnProps {
   onScroll: () => void
 }
 
-function Column({ translation, index, canRemove, book, chapter, independent, alignTo, onEnter, initial, consumeInitial, trackScroll, takeScrollControl, registerRef, onScroll }: ColumnProps): JSX.Element {
+function Column({ translation, index, canRemove, book, chapter, independent, alignTo, joining, onEnter, initial, consumeInitial, trackScroll, takeScrollControl, registerRef, onScroll }: ColumnProps): JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const ref = { book, chapter, translation }
   const stream = useChapterStream(containerRef, ref, false, onEnter)
@@ -303,6 +321,7 @@ function Column({ translation, index, canRemove, book, chapter, independent, ali
   const chapterNumbers = useAppStore(s => editionDisplay(s.displayDefaults, s.displayOverrides, translation).chapterNumbers)
   const bookName = BOOK_BY_ID[book]?.name ?? book
   useVerseNavigation(containerRef, ref, ready, index === 0, true)
+  useReadingPlace(containerRef, ready, stream.settle, joining)
 
   useEffect(() => {
     if (!ready || !initial || !containerRef.current || initial.book !== book || initial.chapter !== chapter) return

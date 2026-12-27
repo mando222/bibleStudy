@@ -72,6 +72,66 @@ it.each(['desktop', 'phone'])('%s verse actions protect a cleared note and delet
   else expect(close).toHaveBeenCalledOnce()
 })
 
+it('saves a written verse note however the reader leaves it, and keeps the words when saving fails', async () => {
+  const close = vi.fn()
+  const show = async (saved?: Note) => {
+    await act(async () => root.render(null))
+    await act(async () => root.render(createElement(VersePopover, { ...note, translation: 'KJV', x: 20, y: 20,
+      verseText: 'Printed text', note: saved, onClose: close })))
+  }
+  const outside = () => act(async () => { host.querySelector('dialog')!.dispatchEvent(new MouseEvent('click', { bubbles: true })) })
+  const escape = () => act(async () => { host.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })) })
+  await show()
+  await click('Add a note')
+  await outside()
+  expect(window.api.saveNote).not.toHaveBeenCalled()
+  expect(close).toHaveBeenCalledTimes(1)
+
+  await show()
+  await click('Add a note')
+  await change('Seen on Sunday')
+  await outside()
+  expect(window.api.saveNote).toHaveBeenLastCalledWith(expect.objectContaining({ body: 'Seen on Sunday', verse: 1 }))
+  expect(close).toHaveBeenCalledTimes(2)
+
+  await show(note)
+  await change('Revised words')
+  await escape()
+  expect(window.api.saveNote).toHaveBeenLastCalledWith(expect.objectContaining({ id: 17, body: 'Revised words' }))
+
+  // Clearing the box is not a request to delete the note.
+  await show(note)
+  await change('')
+  await outside()
+  expect(window.api.saveNote).toHaveBeenCalledTimes(2)
+  expect(window.api.deleteNote).not.toHaveBeenCalled()
+
+  vi.mocked(window.api.saveNote).mockRejectedValueOnce(new Error('Disk full'))
+  close.mockClear()
+  await show(note)
+  await change('Do not lose this')
+  await outside()
+  expect(close).not.toHaveBeenCalled()
+  expect(host.querySelector('[role=alert]')?.textContent).toContain('Disk full')
+  await show(note)
+  expect(host.querySelector('textarea')?.value).toBe('Do not lose this')
+  await click('Discard draft')
+  expect(window.api.saveNote).toHaveBeenCalledTimes(3)
+  await show(note)
+  expect(host.querySelector('textarea')?.value).toBe('Saved note')
+})
+
+it('copies the verse with its reference and translation, and reports a refused copy', async () => {
+  const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('denied'))
+  vi.stubGlobal('navigator', { clipboard: { writeText } })
+  await act(async () => root.render(createElement(VersePopover, { ...note, translation: 'KJV', x: 20, y: 20,
+    verseText: 'In the beginning was the Word', onClose: vi.fn() })))
+  await click('Copy verse')
+  expect(writeText).toHaveBeenCalledWith('John 1:1 (KJV)\nIn the beginning was the Word')
+  await click('Copied')
+  expect(host.querySelector('[role=alert]')?.textContent).toContain('Could not copy')
+})
+
 it('recovers a chapter-note draft across switching scopes and removes it only on explicit discard or save', async () => {
   await act(async () => root.render(createElement(NotesPanel)))
   await click('Edit')

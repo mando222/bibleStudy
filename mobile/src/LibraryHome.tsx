@@ -14,7 +14,7 @@ export function LibraryHome({ onNavigate, onAnnotations }: Props) {
     <Tool icon={MapPinIcon} label="Atlas" detail="Places, regions, and documented journeys" onClick={() => onNavigate('maps')} />
     <Tool icon={GenealogyIcon} label="People" detail="Families, ancestry, and references" onClick={() => onNavigate('genealogies')} />
     <Tool icon={TimelineIcon} label="Timeline" detail="Events across biblical history" onClick={() => onNavigate('timelines')} />
-    <Tool icon={LearnIcon} label="Languages" detail="Greek and Hebrew lessons and vocabulary drills" onClick={() => onNavigate('learn')} />
+    <Tool icon={LearnIcon} label="Languages" detail="A 30-day Greek course, Hebrew lessons and vocabulary" onClick={() => onNavigate('learn')} />
     <h2 className="section-label">My study</h2>
     <Tool icon={NotebookIcon} label="Notebook" detail="Longer notes and study documents" onClick={() => onNavigate('notebook')} />
     <Tool icon={PenIcon} label="All notes & highlights" detail="Saved annotations across the Bible" onClick={onAnnotations} />

@@ -22,7 +22,7 @@ module.exports = {
         greek: ['"SBL Greek"', 'Cardo', '"New Athena Unicode"', 'Georgia', 'serif']
       },
       fontSize: {
-        scripture: ['1.125rem', { lineHeight: '1.9' }]
+        scripture: ['var(--scripture-size, 1.125rem)', { lineHeight: '1.9' }]
       }
     }
   },

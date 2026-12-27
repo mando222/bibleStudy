@@ -22,12 +22,9 @@ import java.util.regex.Pattern;
 final class ImportedModules {
     private final SQLiteConnection db;
     private String indexed;
-    private static final Pattern METADATA =
-            Pattern.compile("<(S|m|n|f)>.*?</\\1>", Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final String REMOVED = "removed_import:";
     private static final Pattern ENTITIES =
             Pattern.compile("&(#\\w*|[A-Za-z][A-Za-z0-9]*);");
-    private static final Pattern BLOCK = Pattern.compile("</?(?:br|p|div)\\b[^>]*>", Pattern.CASE_INSENSITIVE);
-    private static final Pattern TAG = Pattern.compile("</?[a-zA-Z][\\w:-]*(?:\\s[^<>]*)?\\s*/?>");
     private static final Pattern NUMBER = Pattern.compile("#(?:[xX]([0-9a-fA-F]+)|([0-9]+))");
     private static final Pattern SPACES = Pattern.compile("\\s+");
     private static final Pattern MARKS =
@@ -71,6 +68,37 @@ final class ImportedModules {
                                 p.getString("translation"),
                                 p.getString("book"),
                                 p.getInt("chapter")));
+    }
+
+    /** Remove the module but keep its highlights, and remember which translation they mark. */
+    void remove(String id) {
+        // Desktop reads and writes the same record, so it survives a backup moved between devices.
+        exec(
+                db,
+                "INSERT OR REPLACE INTO user_meta(key,value) SELECT ?||id,"
+                        + " json_object('abbrev',abbrev,'name',name,'removedAt',?) FROM"
+                        + " imported_translations WHERE id=? AND EXISTS(SELECT 1 FROM highlights"
+                        + " WHERE translation=imported_translations.id)",
+                REMOVED,
+                System.currentTimeMillis(),
+                id);
+        exec(db, "DELETE FROM imported_verses WHERE translation_id=?", id);
+        exec(db, "DELETE FROM imported_translations WHERE id=?", id);
+        invalidate(id);
+    }
+
+    /** The id a translation had before it was removed, so its highlights return with it. */
+    private String removedId(String abbrev, String name) {
+        return scalar(
+                db,
+                "SELECT substr(key,?) FROM user_meta WHERE substr(key,1,?)=? AND"
+                        + " json_extract(value,'$.abbrev')=? AND json_extract(value,'$.name')=?"
+                        + " ORDER BY json_extract(value,'$.removedAt') DESC LIMIT 1",
+                REMOVED.length() + 1,
+                REMOVED.length(),
+                REMOVED,
+                abbrev,
+                name);
     }
 
     private static String quote(String identifier) {
@@ -129,12 +157,14 @@ final class ImportedModules {
                             dir = "rtl";
                     }
             }
-            String id = "imp_" + UUID.randomUUID();
             final String title = name, direction = dir, abbrBase = abbr.isEmpty() ? name : abbr;
             final String abbreviation = abbrBase.substring(0, Math.min(8, abbrBase.length()));
             final String select = "SELECT Book,Chapter,Verse," + text + " FROM " + table;
             return store.transaction(
                     () -> {
+                        String removed = removedId(abbreviation, title);
+                        final String id = removed == null ? "imp_" + UUID.randomUUID() : removed;
+                        if (removed != null) exec(db, "DELETE FROM user_meta WHERE key=?", REMOVED + id);
                         exec(
                                 db,
                                 "INSERT INTO imported_translations VALUES(?,?,?,?,?)",
@@ -198,8 +228,7 @@ final class ImportedModules {
     }
 
     private static String verseText(String source, JSONObject named, String reference) throws IOException {
-        String scripture = METADATA.matcher(source).replaceAll("");
-        String plain = TAG.matcher(BLOCK.matcher(scripture).replaceAll(" ")).replaceAll("");
+        String plain = ModuleMarkup.strip(source);
         // Decode entities only after stripping actual module markup. A published escaped
         // angle bracket is part of the verse and must survive the formatting pass.
         java.util.regex.Matcher entities = ENTITIES.matcher(plain);

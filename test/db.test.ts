@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { KNOWN_FEATURE_TYPES } from '../src/shared/mapFeatures'
 import { readPrintedOrder } from '../data-pipeline/greekOrder'
+import { COURSE_WORDS, GREEK_COURSE, bareGreek, courseLines, taughtWords } from '../src/shared/learn/course'
 // Load node:sqlite at runtime — Vite's static resolver doesn't yet know this new builtin.
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite') as typeof import('node:sqlite')
 
@@ -132,6 +133,60 @@ suite('bible.sqlite integrity', () => {
     expect(n("SELECT COUNT(*) n FROM vocab WHERE language='greek'")).toBeGreaterThan(1000)
     // ὁ / καί / αὐτός dominate; the most frequent Greek lemma should occur thousands of times.
     expect(n("SELECT MAX(frequency) n FROM vocab WHERE language='greek'")).toBeGreaterThan(1000)
+  })
+
+  it('vocabulary teaches the main meaning of a word', () => {
+    const taught = (id: string) => one('SELECT gloss FROM vocab WHERE strongs=?', id).gloss
+    expect(Object.fromEntries(['G3056', 'G2316', 'G3772', 'G444', 'G3756', 'H430', 'H5892', 'H2617', 'H639', 'H6310']
+      .map((id) => [id, taught(id)]))).toEqual({
+      G3056: 'word', G2316: 'God', G3772: 'heaven', G444: 'person, man', G3756: 'not',
+      H430: 'God', H5892: 'city', H2617: 'kindness', H639: 'face, anger', H6310: 'mouth'
+    })
+    expect(n("SELECT COUNT(*) n FROM vocab WHERE gloss IS NULL OR gloss = ''")).toBe(0)
+  })
+
+  it('Greek quoted in a lesson note appears in the verse beside it', () => {
+    const key = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}]/gu, '')
+    const missing: string[] = []
+    for (const lesson of all("SELECT chapter_no, readings_json FROM grammar_lessons WHERE course='koine'")) {
+      for (const { ref, note } of JSON.parse(String(lesson.readings_json)) as { ref: string; note: string }[]) {
+        const [book, chapter, verse] = ref.split('.')
+        const words = new Set(all(`SELECT original, lemma FROM original_tokens o LEFT JOIN vocab v ON v.strongs=o.strongs
+          WHERE edition='NA' AND book_id=? AND chapter=? AND verse=?`, book, Number(chapter), Number(verse))
+          .flatMap((t) => [key(String(t.original)), key(String(t.lemma ?? ''))]))
+        for (const word of note.match(/[\p{Script=Greek}\p{M}]+/gu) ?? [])
+          if (!words.has(key(word))) missing.push(`Lesson ${lesson.chapter_no}, ${ref}: ${word}`)
+      }
+    }
+    expect(missing).toEqual([])
+  })
+
+  it('the 30-day Greek course matches the Greek text it is read beside', () => {
+    const problems: string[] = []
+    for (const day of GREEK_COURSE) {
+      const words = new Map<string, number>()
+      for (const line of courseLines(day)) words.set(line.ref, (words.get(line.ref) ?? 0) + line.count)
+      for (const [ref, count] of words) {
+        const [book, chapter, verse] = ref.split('.')
+        const tokens = all(`SELECT original, strongs FROM original_tokens WHERE edition='NA' AND book_id=? AND chapter=? AND verse=?`,
+          book, Number(chapter), Number(verse))
+        // Each English line is placed by counting Greek words, so the counts must fill the verse.
+        if (tokens.length !== count) problems.push(`Day ${day.day}, ${ref}: ${count} of ${tokens.length} words have English`)
+        for (const token of tokens) {
+          const word = COURSE_WORDS.get(String(token.strongs ?? bareGreek(String(token.original))))
+          if (!word || word.day > day.day) problems.push(`Day ${day.day}, ${ref}: ${token.original} has not been explained yet`)
+        }
+      }
+      for (const word of taughtWords(day)) {
+        if (!one("SELECT 1 FROM vocab WHERE strongs=? AND language='greek'", word.id)) problems.push(`${word.lemma} is not in Vocabulary`)
+      }
+    }
+    expect(problems).toEqual([])
+    const read = new Set(GREEK_COURSE.flatMap((day) => Object.keys(day.lines)))
+    const missing = (where: string) => all(`SELECT DISTINCT book_id||'.'||chapter||'.'||verse ref FROM original_tokens WHERE edition='NA' AND ${where}`)
+      .map((r) => String(r.ref)).filter((ref) => !read.has(ref))
+    expect(missing("book_id='1John'")).toEqual([])
+    expect(missing("book_id='John' AND chapter=1 AND verse<=18")).toEqual([])
   })
 
   it('grammar courses (Greek + Hebrew) are loaded with readings (v0.1.2)', () => {

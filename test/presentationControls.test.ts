@@ -24,6 +24,9 @@ beforeEach(() => {
     close: { configurable: true, value(this: HTMLDialogElement) { this.open = false } }
   })
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  const stored = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => { stored.set(key, value) }, removeItem: (key: string) => { stored.delete(key) } })
   Object.assign(window, { api: {
     getChapter: async (ref: ChapterRef) => ({ ...ref, bookName: 'Psalms', direction: 'ltr', verses: [verse] }),
     listHighlights: async () => [], listNotes: async () => [],

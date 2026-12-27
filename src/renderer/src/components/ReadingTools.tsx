@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { readingFeatures, speakerNotesHelp, type ReadingFeature } from '@shared/readingDisplay'
+import { editionDisplay, readingFeatures, speakerNotesHelp, type ReadingFeature } from '@shared/readingDisplay'
 import { getStudyStructures, type StudyRange } from '@shared/passageStudy'
 import { useAppStore } from '@/store/useAppStore'
+import ChapterSteps from './ChapterSteps'
 import PreferenceToggle from './PreferenceToggle'
+import TextSize from './TextSize'
 
 const features = Object.keys(readingFeatures) as ReadingFeature[]
 const action = 'rounded px-1.5 py-1 text-xs text-muted hover:text-accent hover:bg-elevated focus-visible:outline-accent'
@@ -31,6 +33,7 @@ export function ReadingDisplay({ editionIds, interlinear = false }: { editionIds
   return <div ref={holder} className="relative">
       <button ref={trigger} className={action} aria-expanded={open} onClick={() => setOpen(!open)}>Reading display ▾</button>
       {open && <div className="absolute top-full left-0 z-40 w-64 rounded-md border border-line bg-panel shadow-xl p-3 text-xs text-ink" role="group" aria-label="Reading display preferences">
+        {import.meta.env.VITE_STUDY_MOBILE !== 'true' && <TextSize className="flex items-center justify-between gap-2 mb-2 pb-2 border-b border-line" />}
         <label className="flex items-center justify-between gap-2 mb-2">Apply to
           <select className="max-w-40 bg-elevated rounded border border-line px-1 py-1" value={edition} onChange={e => setWhich(e.target.value)}>
             <option value="">All translations</option>{editionIds.map(id => <option key={id} value={id}>{id}</option>)}
@@ -51,10 +54,12 @@ export function ReadingDisplay({ editionIds, interlinear = false }: { editionIds
 export function ReadingTools({ range }: { range: StudyRange }) {
   const parallels = useAppStore(s => s.parallels)
   const inspect = useAppStore(s => s.inspectStudy)
+  const chapterNumbers = useAppStore(s => editionDisplay(s.displayDefaults, s.displayOverrides, range.edition).chapterNumbers)
   return <div className="flex flex-wrap items-center gap-x-1 px-2 border-b border-line bg-panel">
     <ReadingDisplay editionIds={parallels} />
     <button className={action} onClick={() => inspect({ mode: 'context', range })}>Context</button>
     {parallels.length >= 2 && <button className={action} onClick={() => inspect({ mode: 'compare', range })}>Compare layout</button>}
+    <ChapterSteps className="ml-auto" edition={range.edition} book={range.book} chapter={range.chapter} chapterNumbers={chapterNumbers} />
   </div>
 }
 

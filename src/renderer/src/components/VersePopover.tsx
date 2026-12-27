@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { mapPassage } from '@shared/passageMapping'
 import type { Highlight, Note } from '@shared/types'
 import { BOOK_BY_ID } from '@shared/books'
@@ -42,17 +42,24 @@ export default function VersePopover({
   const askAssistantAbout = useAppStore((s) => s.askAssistantAbout)
   const inspect = useAppStore(s => s.inspectStudy)
   const draftKey = [studyStorageKey(), 'verse-draft', translation, book, chapter, verse].join(':')
-  const [draft, setDraft] = useState(() => readNoteDraft(sessionStorage, draftKey, 'plain'))
+  const [draft, setDraft] = useState(() => readNoteDraft(localStorage, draftKey, 'plain'))
   const noteText = draft?.text ?? note?.body ?? ''
   const review = draft && draftNeedsReview(draft, note?.body ?? null)
   function edit(text: string, base: NoteDraft['base']) {
     const next = { text, base }
     setDraft(next)
-    sessionStorage.setItem(draftKey, JSON.stringify(next))
+    localStorage.setItem(draftKey, JSON.stringify(next))
   }
   const canonical = mapPassage({ book, chapter, verse }, translation, 'KJV')
   const [saveError, setSaveError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = window.setTimeout(() => setCopied(false), 1500)
+    return () => window.clearTimeout(timer)
+  }, [copied])
+  const translationName = useAppStore(s => s.translations.find(t => t.id === translation)?.abbrev ?? translation)
   const dialog = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
     const node = dialog.current!
@@ -83,18 +90,44 @@ export default function VersePopover({
     } finally { setSaving(false) }
   }
 
-  const saveNote = async (): Promise<void> => {
+  const copyVerse = async (): Promise<void> => {
+    setSaveError('')
+    try {
+      await navigator.clipboard.writeText(`${BOOK_BY_ID[book]?.name ?? book} ${chapter}:${verse} (${translationName})\n${verseText}`)
+      setCopied(true)
+    } catch { setSaveError('Could not copy this verse.') }
+  }
+
+  /** Leaving keeps what was written. Only Discard draft and Delete note throw words away. */
+  const leave = async (then?: () => void): Promise<void> => {
+    if (saving) return
+    const body = draft?.text.trim() ?? ''
+    // An emptied note is not a deletion, and an unchanged one has nothing to save.
+    if (draft && (!body || body === note?.body)) localStorage.removeItem(draftKey)
+    // A conflicting or unreadable note cannot be overwritten. The draft waits here for the reader.
+    else if (draft && !review && canonical && !notesLoading && !notesError) {
+      if (!await saveNote()) return
+      then?.()
+      return
+    }
+    then?.()
+    onClose()
+  }
+
+  const saveNote = async (): Promise<boolean> => {
     const body = noteText.trim()
-    if (!body || review || !canonical || notesLoading || notesError || saving) return
+    if (!body || review || !canonical || notesLoading || notesError || saving) return false
     setSaving(true)
     setSaveError('')
     try {
       await window.api.saveNote({ id: note?.id, ...canonical, body })
-      sessionStorage.removeItem(draftKey)
+      localStorage.removeItem(draftKey)
       bump()
       onClose()
+      return true
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : 'Could not save this note.')
+      return false
     } finally { setSaving(false) }
   }
 
@@ -104,7 +137,7 @@ export default function VersePopover({
     setSaveError('')
     try {
       await window.api.deleteNote(note.id)
-      sessionStorage.removeItem(draftKey)
+      localStorage.removeItem(draftKey)
       bump()
       onClose()
     } catch (e) {
@@ -114,8 +147,8 @@ export default function VersePopover({
 
   return (
     <dialog ref={dialog} aria-label={`Verse ${verse} actions`}
-      onCancel={(e) => { e.preventDefault(); onClose() }}
-      onClick={e => { if (e.target === e.currentTarget) onClose() }}
+      onCancel={(e) => { e.preventDefault(); void leave() }}
+      onClick={e => { if (e.target === e.currentTarget) void leave() }}
       className="fixed inset-auto m-0 w-64 max-w-[calc(100vw-1rem)] max-h-[calc(100vh-1rem)] overflow-y-auto rounded-lg border border-line bg-elevated text-ink shadow-xl p-0 backdrop:bg-transparent"
     >
       <div className="p-2">
@@ -144,7 +177,7 @@ export default function VersePopover({
             ⌀
           </button>
           <button type="button" aria-label="Close verse actions" title="Close verse actions"
-            onClick={onClose} className="ms-auto rounded px-1 text-muted hover:text-ink">✕</button>
+            onClick={() => void leave()} className="ms-auto rounded px-1 text-muted hover:text-ink">✕</button>
         </div>
 
         <div className="border-t border-line pt-2">
@@ -163,12 +196,12 @@ export default function VersePopover({
               />
               {review && note && <NoteDraftReview saved={note.body} review={() => edit(noteText, note.body)} />}
               <div className="flex justify-end gap-2 mt-1.5">
-                <button disabled={saving} onClick={() => { sessionStorage.removeItem(draftKey); onClose() }} className="px-2 py-1 text-xs text-muted hover:text-ink">
+                <button disabled={saving} onClick={() => { localStorage.removeItem(draftKey); onClose() }} className="px-2 py-1 text-xs text-muted hover:text-ink">
                   {draft ? 'Discard draft' : 'Cancel'}
                 </button>
                 <button
                   disabled={saving || notesLoading || !!review || !noteText.trim()}
-                  onClick={saveNote}
+                  onClick={() => void saveNote()}
                   className="px-2.5 py-1 text-xs rounded-md bg-accent text-white hover:opacity-90"
                 >
                   Save note
@@ -191,11 +224,14 @@ export default function VersePopover({
 
         {saveError && <p role="alert" className="text-xs">{saveError}</p>}
         <div className="border-t border-line pt-2 mt-2">
-          <button className="w-full text-left px-1 py-1.5 text-sm text-muted hover:text-accent" onClick={() => {
-            inspect({ mode: 'context', range: { edition: translation, book, chapter, firstVerse: verse } }); onClose()
-          }}>Passage context</button>
+          {verseText && <button className="w-full text-left px-1 py-1.5 text-sm text-muted hover:text-accent" onClick={() => void copyVerse()}>
+            <span role="status">{copied ? 'Copied' : 'Copy verse'}</span>
+          </button>}
+          <button className="w-full text-left px-1 py-1.5 text-sm text-muted hover:text-accent" onClick={() => void leave(() =>
+            inspect({ mode: 'context', range: { edition: translation, book, chapter, firstVerse: verse } })
+          )}>Passage context</button>
           <button
-            onClick={() => {
+            onClick={() => void leave(() =>
               askAssistantAbout({
                 book, translation,
                 bookName: BOOK_BY_ID[book]?.name ?? book,
@@ -203,8 +239,7 @@ export default function VersePopover({
                 verse,
                 text: verseText
               })
-              onClose()
-            }}
+            )}
             className="w-full flex items-center gap-2 px-1 py-1.5 text-sm text-muted hover:text-accent rounded-md"
           >
             <SparkleIcon className="w-4 h-4" />

@@ -1082,7 +1082,7 @@ dialog .bg-accent.text-white {
 }
 .page-words .work-content h2:first-child,
 .page-genealogies .work-content h2:first-child,
-.page-learn .work-content h2:first-child,
+.page-learn .work-content > div > div:first-child > h2:first-child,
 .page-timelines .work-content h1:first-child {
   display: none;
 }

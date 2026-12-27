@@ -14,7 +14,32 @@ Group changes under: **Added** (new features), **Changed** (changes to existing 
 
 ## [Unreleased]
 
-_Nothing yet._
+### Added
+
+- **A 30-day Greek course** in Learn, on desktop and Android. It starts with the letters and John 1:1, and by the end you have read John 1:1–18, passages from John 1, 3, 14 and 15, and all of 1 John in Greek. Each day has a warm-up, short notes in plain English, new words, a reading and a check. You work out each line first and then uncover the English. Words and lines you miss come back in later warm-ups, and the 249 course words join your Vocabulary reviews. A “day” is one lesson, so go at your own speed. The earlier Greek and Hebrew lessons are still there under Grammar.
+- **Copy verse** on desktop. Click a verse number and choose Copy verse to copy its text with the reference and translation.
+- **Previous and next chapter buttons** above the text and in the interlinear on desktop. Each names the chapter it opens, and they follow canonical or chronological order.
+- **Text size** on desktop, in Reading display and in Settings. It applies to every translation and to the interlinear.
+- Search now understands references. Type **John 3:16** or **Psalm 23** and press Enter, or choose Go to.
+
+### Changed
+
+- Closing a verse’s menu now saves the note you were writing, however you close it. Discard draft still throws the words away, and clearing a saved note never deletes it.
+- Removing an imported translation keeps your highlights in it, and they return if you import the same translation again, on desktop and Android. Desktop now asks before removing one, as Android already did.
+
+### Fixed
+
+- Going to a verse now reliably lands on that verse. The page used to stop partway when nearby chapters were still loading.
+- The reader keeps your place when you turn the interlinear on or off, visit another workspace such as Family, or change how the text is displayed.
+- A translation opened beside another starts at the verse you are reading, and both stay together.
+- Unsaved note drafts survive quitting the app.
+- Searching for a word such as **God’s** finds that word, instead of every phrase beginning “God s…”.
+- Imported MySword and e-Sword Bibles no longer show footnotes, section titles or formatting codes inside verses. Remove and import a translation again to clean up one you already have.
+- On Android, a verse from an imported translation is shown, copied and shared with the translation’s abbreviation instead of an internal code.
+- The toolbar’s theme button returns to E-ink if that is your daytime theme.
+- God, Jesus, the Holy Spirit, Timna, Elymas and several places now show their earliest verse first.
+- Vocabulary cards and drills in Learn now teach each word’s main meaning. Many showed an obscure one, such as “account” for λόγος (word) or “angels” for אֱלֹהִים (God). Your review progress is kept.
+- Three Greek lessons in Learn are corrected: what a missing “the” means, the note on John 1:10, and the ending of ἀγαπᾷ.
 
 ## [0.6.5] - 2026-12-04
 

@@ -2,9 +2,11 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
+import TextSize from '../src/renderer/src/components/TextSize'
 import ThemeSelect from '../src/renderer/src/components/ThemeSelect'
+import TopBar from '../src/renderer/src/components/TopBar'
 import { useTheme } from '../src/renderer/src/hooks/useTheme'
-import { useAppStore } from '../src/renderer/src/store/useAppStore'
+import { textScales, useAppStore } from '../src/renderer/src/store/useAppStore'
 
 it('remembers the e-ink choice and removes its document styles when the reader switches back', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
@@ -40,4 +42,44 @@ it('remembers the e-ink choice and removes its document styles when the reader s
     await act(async () => root.unmount())
     html.style.removeProperty('color-scheme')
   }
+})
+
+it('returns from dark to the reader’s own daytime theme, including one saved before that was remembered', async () => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const press = () => act(async () => container.querySelector<HTMLButtonElement>('[title^="Switch to"]')!.click())
+  const { merge } = useAppStore.persist.getOptions()
+  try {
+    useAppStore.setState(merge!({ theme: 'eink' }, useAppStore.getInitialState()), true)
+    await act(async () => root.render(createElement(TopBar)))
+    await press()
+    expect(useAppStore.getState().theme).toBe('dark')
+    expect(container.querySelector('[title="Switch to E-ink theme"]')).not.toBeNull()
+    await press()
+    expect(useAppStore.getState().theme).toBe('eink')
+    await act(async () => useAppStore.getState().setTheme('light'))
+    await press()
+    await press()
+    expect(useAppStore.getState().theme).toBe('light')
+  } finally { await act(async () => root.unmount()) }
+})
+
+it('steps the reading text size between its limits and ignores a damaged saved size', async () => {
+  const container = document.createElement('div')
+  const root = createRoot(container)
+  const { merge } = useAppStore.persist.getOptions()
+  expect(merge!({ textScale: 40 }, useAppStore.getInitialState()).textScale).toBe(1)
+  try {
+    useAppStore.setState(merge!({ textScale: 1.75 }, useAppStore.getInitialState()), true)
+    await act(async () => root.render(createElement(TextSize)))
+    const [smaller, larger] = container.querySelectorAll('button')
+    expect(container.textContent).toContain('175%')
+    await act(async () => larger.click())
+    expect(useAppStore.getState().textScale).toBe(2)
+    expect(larger.disabled).toBe(true)
+    for (const _ of textScales) await act(async () => smaller.click())
+    expect(useAppStore.getState().textScale).toBe(textScales[0])
+    expect(smaller.disabled).toBe(true)
+  } finally { await act(async () => root.unmount()) }
 })

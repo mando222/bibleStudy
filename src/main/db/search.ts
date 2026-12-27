@@ -20,6 +20,11 @@ function foldScript(text: string): string {
     .toLowerCase().replace(/ς/g, 'σ')
 }
 
+// The index splits words at an apostrophe, so God's is stored as "god" + "s". Matching word
+// beginnings there would find "God spake" and "God said". A finished possessive or contraction
+// is matched whole.
+const finishedWord = /['’ʼ](?:s|t|d|m|ll|re|ve)[^\p{L}\p{N}]*$/iu
+
 export function searchText(
   db: DatabaseSync, table: 'verses_fts' | 'imported_fts', translations: string[], q: SearchQuery
 ): SearchResponse {
@@ -38,7 +43,7 @@ export function searchText(
   const words = term.replace(/["*]/g, ' ').trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w))
   if (!words.length || books?.length === 0 || !translations.length) return { total: 0, hits: [] }
   const match = quoted ? `"${words.join(' ')}"` :
-    words.map((w, i) => i === words.length - 1 ? `"${w}"*` : `"${w}"`).join(' ')
+    words.map((w, i) => i === words.length - 1 && !finishedWord.test(w) ? `"${w}"*` : `"${w}"`).join(' ')
   const params = [match, ...translations, ...(books ?? [])]
   const cond = [`${table} MATCH ?`, `translation_id IN (${translations.map(() => '?').join(',')})`]
   if (books) cond.push(`book_id IN (${books.map(() => '?').join(',')})`)

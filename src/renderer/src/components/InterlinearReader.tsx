@@ -4,6 +4,7 @@ import { chapterKey, useChapterStream } from '@/hooks/useChapterStream'
 import { useEditions, useInterlinear } from '@/hooks/useInterlinear'
 import { useVerseNavigation } from '@/hooks/useVerseNavigation'
 import { useNavigationRange } from '@/hooks/useNavigationRange'
+import { useReadingPlace } from '@/hooks/useReadingPlace'
 import { originalTextEdition, useAppStore } from '@/store/useAppStore'
 import { readerViewKey, recordPosition, restorePosition, type ReadingPosition } from '@/lib/readingPosition'
 import { readerChapter } from '@/lib/passage'
@@ -11,6 +12,7 @@ import { mapPassage } from '@shared/passageMapping'
 import { editionDisplay } from '@shared/readingDisplay'
 import { sweteEditionLabel } from '@shared/lxxIntegrity'
 import { ReadingDisplay } from './ReadingTools'
+import ChapterSteps from './ChapterSteps'
 import { BOOK_BY_ID } from '@shared/books'
 import PassageKeyboard from './PassageKeyboard'
 import InterlinearVerse from './InterlinearVerse'
@@ -63,6 +65,7 @@ export default function InterlinearReader({
   const [loaded, setLoaded] = useState<{ key: string; data: InterlinearContent } | null>(null)
   const data = loaded?.key === activeKey ? loaded.data : null
   useVerseNavigation(container, ref, !!data, true, true)
+  useReadingPlace(container, !!data, stream.settle)
 
   useEffect(() => {
     if (!data || !initial || !container.current || initial.translation !== effective ||
@@ -102,6 +105,8 @@ export default function InterlinearReader({
           {native && data?.verses.length ? <button className="text-xs text-muted hover:text-accent" onClick={() => {
             inspect({ mode: 'context', range: { ...native, edition: effective, firstVerse: selected?.verse } })
           }}>Context</button> : null}
+          {native && import.meta.env.VITE_STUDY_MOBILE !== 'true' && <ChapterSteps interlinear edition={effective}
+            book={native.book} chapter={native.chapter} chapterNumbers={display.chapterNumbers} />}
           {!swete && <button
             onClick={toggleParses}
             title="Switch between the single best-guess analysis and every Scripture-attested parse of each word"
@@ -188,6 +193,7 @@ function InterlinearChapter({ book, chapter, effective, stack, labels, parses, a
   const testament = BOOK_BY_ID[book]?.testament
   const { data, loading, error } = useInterlinear(book, chapter, effective, stack, parses && !swete)
   const marked = useNavigationRange(book, chapter, effective, true, data?.verses)
+  const textScale = useAppStore(s => s.textScale)
   useLayoutEffect(() => {
     if (active && data) onReady(data)
   }, [data, active, parses])
@@ -222,7 +228,8 @@ function InterlinearChapter({ book, chapter, effective, stack, labels, parses, a
             </p>
           </div>
         ) : (
-          <PassageKeyboard aria-label={`${BOOK_BY_ID[book]?.name ?? book} ${chapter} · ${effective} interlinear`} dir={data.direction}>{data.verses.map((v) => (
+          <PassageKeyboard aria-label={`${BOOK_BY_ID[book]?.name ?? book} ${chapter} · ${effective} interlinear`} dir={data.direction}
+            style={textScale === 1 ? undefined : { zoom: textScale }}>{data.verses.map((v) => (
             <Fragment key={v.verse}>
               {data.uncertainOrderVerses?.includes(v.verse) && <p className="text-xs text-muted mb-1">
                 Verse {v.verse} · The word order in this reading could not be verified.

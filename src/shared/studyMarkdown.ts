@@ -10,6 +10,7 @@ const address = (ref: { book: string; chapter: number; verse: number }) =>
 /** Group annotations at verified equivalent passages. Unmapped highlights retain their edition. */
 export function buildStudyMarkdown({ notes, highlights, imports }: { notes: Note[]; highlights: Highlight[]; imports: Pick<Translation, 'id' | 'name'>[] }): string {
   const importedNames = new Map(imports.map(t => [t.id, t.name]))
+  const editionName = (id: string) => importedNames.get(id) ?? (id.startsWith('imp_') ? 'Removed translation' : id)
   const lines: string[] = ['# Open Bible Study — Notes & Highlights', '']
   type Group = { book: string; chapter: number; edition: string; rows: { verse: number; line: string }[] }
   const groups = new Map<string, Group>()
@@ -29,7 +30,7 @@ export function buildStudyMarkdown({ notes, highlights, imports }: { notes: Note
   for (const h of highlights) {
     const canonical = mapPassage(h, h.translation, 'KJV')
     const span = h.startToken != null ? ` (tokens ${h.startToken}–${h.endToken ?? h.startToken})` : ''
-    const edition = importedNames.get(h.translation) ?? h.translation
+    const edition = editionName(h.translation)
     const equivalents = canonical && address(canonical) !== address(h) ? ` · ${address(canonical)} (KJV numbering)` : ''
     add(canonical ?? h, canonical ? 'KJV' : h.translation,
       `- _highlight_ ${address(h)} (${edition})${span}${equivalents} — ${h.color}`)
@@ -39,7 +40,7 @@ export function buildStudyMarkdown({ notes, highlights, imports }: { notes: Note
   const ordered = [...groups.values()].sort((a, b) =>
     (BOOK_RANK[a.book] ?? 999) - (BOOK_RANK[b.book] ?? 999) || a.chapter - b.chapter || a.edition.localeCompare(b.edition))
   for (const group of ordered) {
-    const system = group.edition === 'KJV' ? 'KJV numbering' : importedNames.get(group.edition) ?? group.edition
+    const system = group.edition === 'KJV' ? 'KJV numbering' : editionName(group.edition)
     lines.push(`## ${bookName(group.book)} ${group.chapter} (${system})`, '',
       ...group.rows.sort((a, b) => a.verse - b.verse).map(row => row.line), '')
   }

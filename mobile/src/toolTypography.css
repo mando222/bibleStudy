@@ -165,6 +165,11 @@ dialog[aria-label='Study backup restored'] .phone-button {
   font-size: var(--type-subtitle);
   line-height: 1.6;
 }
+/* Greek words in the 30-day course are read, not just pressed. */
+.page-learn .grammar-course p[lang='grc'] button {
+  padding-block: 0.3rem;
+  font-size: 1.4rem;
+}
 
 .page-notebook [role='status'] { overflow-wrap: anywhere; }
 .page-notebook .work-content > .flex-col { overflow-y: auto; }

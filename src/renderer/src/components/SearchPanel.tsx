@@ -1,5 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type KeyboardEvent } from 'react'
 import { usePagedQuery } from '@/hooks/usePagedQuery'
+import { openPassage, readerPassage } from '@/lib/openPassage'
+import { passageLabel } from '@shared/refs'
 import ResultPages from './ResultPages'
 import { originalTextEdition, useAppStore } from '@/store/useAppStore'
 import { SearchIcon } from './icons'
@@ -18,6 +20,14 @@ export default function SearchPanel(): JSX.Element {
   const readerGreek = useAppStore(s => originalTextEdition(s, 'NT', s.interlinear ? s.interlinearEdition : '') || undefined)
   const [linkedEditions, setLinkedEditions] = useState<{ primary: string; greekEdition: typeof readerGreek } | null>(null)
   const text = q.trim()
+  const reference = readerPassage(text)
+  const [referenceError, setReferenceError] = useState('')
+  const goToReference = async (): Promise<void> => {
+    if (!reference) return
+    setReferenceError('')
+    try { await openPassage(reference, reference.edition) }
+    catch (e) { setReferenceError(e instanceof Error ? e.message : 'Could not open this passage.') }
+  }
   const { primary, greekEdition } = linkedEditions ?? { primary: readerTranslation, greekEdition: readerGreek }
   const fetchPage = useCallback((offset: number) =>
     window.api.search({ text, translation: primary, testament: scope, greekEdition, limit: 150, offset }),
@@ -34,8 +44,9 @@ export default function SearchPanel(): JSX.Element {
             autoFocus
             aria-label={`Search ${primary}`}
             value={q}
-            onChange={e => { setLinkedEditions(null); setQ(e.target.value) }}
-            placeholder={'Word, "exact phrase", or Strong’s number…'}
+            onChange={e => { setLinkedEditions(null); setReferenceError(''); setQ(e.target.value) }}
+            onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) void goToReference() }}
+            placeholder={'Word, "exact phrase", John 3:16, or G26…'}
             className="w-full bg-elevated border border-line rounded-md pl-8 pr-2 py-1.5 text-sm text-ink outline-none focus:border-accent placeholder:text-faint"
           />
         </div>
@@ -52,7 +63,7 @@ export default function SearchPanel(): JSX.Element {
               {s === 'all' ? 'All' : s}
             </button>
           ))}
-          {res && (
+          {res && !(reference && !res.total) && (
             <span className="ml-auto self-center text-xs text-faint tabular-nums">
               {res.total.toLocaleString()} result{res.total === 1 ? '' : 's'}
             </span>
@@ -64,6 +75,11 @@ export default function SearchPanel(): JSX.Element {
       </div>
 
       <div key={offset} className="flex-1 overflow-y-auto p-2" aria-busy={loading}>
+        {reference && <button type="button" onClick={() => void goToReference()}
+          className="mb-1 w-full rounded-md border border-accent/40 px-2 py-1.5 text-left text-sm font-medium text-accent hover:bg-accent-soft">
+          Go to {passageLabel(reference)}
+        </button>}
+        {referenceError && <p role="alert" className="p-2 text-sm text-muted">{referenceError}</p>}
         {error ? (
           <div role="alert" className="text-sm text-muted p-2 space-y-2">
             <p>Search couldn’t finish. {error}</p>
@@ -95,11 +111,12 @@ export default function SearchPanel(): JSX.Element {
         ) : res?.notice ? (
           <p role="status" className="text-sm text-muted p-2">{res.notice}</p>
         ) : res ? (
-          <p className="text-sm text-muted p-2">No results for “{q}”.</p>
+          !reference && <p className="text-sm text-muted p-2">No results for “{q}”.</p>
         ) : (
           <p className="text-sm text-muted p-2 leading-relaxed">
             Search the whole {primary} — a word or phrase (<span className="text-accent">love</span>
-            , <span className="text-accent">shepherd</span>), a Strong&rsquo;s number (
+            , <span className="text-accent">shepherd</span>), a reference (
+            <span className="text-accent">John 3:16</span>), a Strong&rsquo;s number (
             <span className="text-accent">G26</span>, <span className="text-accent">H430</span>), or
             a Greek/Hebrew word (<span className="font-greek text-accent">ἀγάπη</span>).
           </p>

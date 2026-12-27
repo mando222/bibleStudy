@@ -2,7 +2,7 @@
   {
     "chapter_no": 1,
     "title": "The article and the Word",
-    "body_md": "Greek marks \"the\" with a little word called the article, which changes shape to match its noun. The most common forms are ὁ (masculine), ἡ (feminine), and τό (neuter). There is no separate word for \"a/an\" — a noun with no article is simply indefinite.\n\nOur very first noun is λόγος, \"word,\" which is masculine, so it takes ὁ: ὁ λόγος = \"the word.\" Learn to spot the article — it is everywhere, and it tells you a noun is coming and often what role it plays.\n\nOpen the reading below and tap each word to reveal its meaning. You are already reading the New Testament.",
+    "body_md": "Greek marks \"the\" with a little word called the article, which changes shape to match its noun. The most common forms are ὁ (masculine), ἡ (feminine), and τό (neuter). Greek has no word for \"a/an.\" A noun without the article is often indefinite, but not always; the context decides. The verse below opens with ἐν ἀρχῇ, which has no article, yet in English we say \"in the beginning.\"\n\nOur very first noun is λόγος, \"word,\" which is masculine, so it takes ὁ: ὁ λόγος = \"the word.\" Learn to spot the article — it is everywhere, and it tells you a noun is coming and often what role it plays.\n\nOpen the reading below and tap each word to reveal its meaning. You are already reading the New Testament.",
     "vocab": [
       { "lemma": "ὁ, ἡ, τό", "gloss": "the" },
       { "lemma": "λόγος", "gloss": "word" },
@@ -45,7 +45,7 @@
       { "lemma": "ἐγένετο", "gloss": "came to be, happened" }
     ],
     "readings": [
-      { "ref": "John.1.10", "note": "ὁ κόσμος (subject) and τὸν κόσμον / αὐτόν (object) — the same idea in two cases." }
+      { "ref": "John.1.10", "note": "ὁ κόσμος, 'the world,' is the subject. In the last clause αὐτόν, 'him,' is the object: the world did not know him." }
     ],
     "exercises": [
       { "prompt": "Is ὁ λόγος the subject or the object form?", "answer": "the subject (nominative)" },
@@ -73,7 +73,7 @@
   {
     "chapter_no": 5,
     "title": "Present verbs: actions now",
-    "body_md": "A present-tense verb describes ongoing or general action. The endings show who is acting, so a single word can be a whole sentence: λέγει = \"he says.\"\n\nStart with a few very common verbs and their 3rd-person form (-ει, 'he/she/it …'):\nλέγει (says), ἔχει (has), γινώσκει (knows), ἀγαπᾷ (loves).",
+    "body_md": "A present-tense verb describes ongoing or general action. The endings show who is acting, so a single word can be a whole sentence: λέγει = \"he says.\"\n\nStart with a few very common verbs and their 3rd-person form ('he/she/it …'):\nλέγει (says), ἔχει (has), γινώσκει (knows), ἀγαπᾷ (loves).\n\nThe usual ending is -ει. In ἀγαπᾷ it has blended with the α at the end of the verb's stem.",
     "vocab": [
       { "lemma": "λέγω", "gloss": "I say, speak" },
       { "lemma": "ἔχω", "gloss": "I have" },

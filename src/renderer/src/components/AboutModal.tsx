@@ -131,9 +131,20 @@ export function LibrarySettings({ update, onChecked, onViewUpdate }: UpdateContr
       setBusy(false)
     }
   }
-  const remove = async (id: string): Promise<void> => {
-    await window.api.deleteImportedTranslation(id)
-    await refresh()
+  const [removing, setRemoving] = useState<string | null>(null)
+  const remove = async (id: string, name: string): Promise<void> => {
+    setBusy(true)
+    setStatus(null)
+    try {
+      await window.api.deleteImportedTranslation(id)
+      setRemoving(null)
+      await refresh()
+      setStatus(`Removed ${name}.`)
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : 'Could not remove this translation.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return <>
@@ -175,17 +186,29 @@ export function LibrarySettings({ update, onChecked, onViewUpdate }: UpdateContr
                 {imported.map((t) => (
                   <li
                     key={t.id}
-                    className="flex items-center justify-between text-sm border-t border-line/60 pt-1.5"
+                    className="flex flex-wrap items-center justify-between gap-x-3 text-sm border-t border-line/60 pt-1.5"
                   >
                     <span className="text-ink">
                       {t.name} <span className="text-faint">({t.abbrev})</span>
                     </span>
-                    <button
-                      onClick={() => remove(t.id)}
-                      className="text-xs text-muted hover:text-red-500"
-                    >
-                      Remove
-                    </button>
+                    {removing === t.id ? (
+                      <div role="group" aria-label="Confirm removal" className="w-full py-1 text-xs text-muted">
+                        Remove {t.name} from this computer? Your highlights in it are kept, and return if you import it again.
+                        <div className="mt-1 flex gap-3">
+                          <button autoFocus disabled={busy} onClick={() => setRemoving(null)} className="text-accent">Keep translation</button>
+                          <button disabled={busy} onClick={() => void remove(t.id, t.name)} className="hover:text-red-500">Confirm removal</button>
+                        </div>
+                      </div>
+                    ) : (
+                      <button
+                        disabled={busy}
+                        aria-label={'Remove ' + t.name}
+                        onClick={() => setRemoving(t.id)}
+                        className="text-xs text-muted hover:text-red-500"
+                      >
+                        Remove
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>

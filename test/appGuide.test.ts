@@ -8,6 +8,7 @@ describe('retrieveGuide', () => {
     expect(retrieveGuide('how can I highlight a verse and add a note')[0]?.text).toMatch(
       /highlight/i
     )
+    expect(retrieveGuide('how do I learn Greek')[0]?.text).toMatch(/30-day course/)
     expect(retrieveGuide('make LORD say Yahweh')[0]?.text).toMatch(/divine|yahweh/i)
   })
 

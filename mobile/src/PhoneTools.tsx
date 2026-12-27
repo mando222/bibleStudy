@@ -250,7 +250,7 @@ export function ImportedTranslationManager() {
           {edition.name}
           <button type="button" aria-label={'Remove ' + edition.name}
             onClick={() => {
-              if (window.confirm('Remove ' + edition.name + ' from this device?')) void manage(edition.id)
+              if (window.confirm('Remove ' + edition.name + ' from this device? Your highlights in it are kept, and return if you import it again.')) void manage(edition.id)
             }} disabled={busy}>
             Remove
           </button>
@@ -585,12 +585,14 @@ export function VerseActions({
       setBusy(false)
     }
   }
-  const quote = bookName(book) + ' ' + chapter + ':' + verse + ' (' + translation + ')\n' + text
+  // An imported edition's id is internal. Show, copy and share its abbreviation.
+  const edition = useAppStore(s => s.translations.find(t => t.id === translation)?.abbrev ?? translation)
+  const quote = bookName(book) + ' ' + chapter + ':' + verse + ' (' + edition + ')\n' + text
   return (
     <div className="phone-form">
       <blockquote data-study-scripture="" dir="auto">
         {text}
-        <cite>{translation}</cite>
+        <cite>{edition}</cite>
       </blockquote>
       <div className="action-pair">
         <button

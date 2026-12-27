@@ -2,12 +2,13 @@
 import { act, createElement, Fragment } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { EditionPicker, ImportedTranslationManager, ParallelPicker } from '../mobile/src/PhoneTools'
+import { EditionPicker, ImportedTranslationManager, ParallelPicker, VerseActions } from '../mobile/src/PhoneTools'
+import { Study } from '../mobile/src/study'
 import { useAppStore } from '../src/renderer/src/store/useAppStore'
 import { readerChapter } from '../src/renderer/src/lib/passage'
 import type { Translation } from '../src/shared/types'
 
-vi.mock('../mobile/src/study', () => ({ Study: {} }))
+vi.mock('../mobile/src/study', () => ({ Study: { copyText: vi.fn(async () => {}) } }))
 vi.mock('../mobile/src/personalApi', () => ({ hasRecoveryBackup: vi.fn(), exportRecoveryBackup: vi.fn() }))
 
 const edition = (id: string, name: string, language = 'eng'): Translation => ({
@@ -46,6 +47,7 @@ afterEach(async () => {
   await act(async () => root.unmount())
   host.remove()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 it('offers installed translation bubbles and a separate import-management action', async () => {
@@ -164,7 +166,7 @@ it('refreshes the installed bubbles after an import and requires confirmation be
   expect(button('My imported Bible (imp_local)')).toBeTruthy()
   expect(host.querySelector('[role="status"]')?.textContent).toBe('My imported Bible imported.')
   await click('Remove My imported Bible')
-  expect(confirm).toHaveBeenCalledWith('Remove My imported Bible from this device?')
+  expect(confirm).toHaveBeenCalledWith('Remove My imported Bible from this device? Your highlights in it are kept, and return if you import it again.')
   expect(deleteImportedTranslation).not.toHaveBeenCalled()
   confirm.mockReturnValue(true)
   listTranslations.mockResolvedValue(installed)
@@ -172,4 +174,17 @@ it('refreshes the installed bubbles after an import and requires confirmation be
   expect(deleteImportedTranslation).toHaveBeenCalledWith('imp_local')
   expect(host.querySelector('[aria-label="My imported Bible (imp_local)"]')).toBeNull()
   expect(useAppStore.getState().primary).toBe('BSB')
+})
+
+it('names an imported translation in its verse sheet and in copied text', async () => {
+  useAppStore.getState().setTranslations([...installed, { ...edition('imp_local', 'My imported Bible', 'imported'), abbrev: 'MIB' }])
+  Object.assign(window, { api: { listNotes: async () => [], listHighlights: async () => [] } })
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {} })
+  await act(async () => root.render(createElement(VerseActions, {
+    item: { translation: 'imp_local', book: 'Gen', chapter: 1, verse: 1, text: 'Printed text', notes: [] },
+    context: vi.fn(), showOriginals: vi.fn(), showRefs: vi.fn()
+  })))
+  expect(host.querySelector('cite')?.textContent).toBe('MIB')
+  await click('Copy verse')
+  expect(Study.copyText).toHaveBeenCalledWith({ text: 'Genesis 1:1 (MIB)\nPrinted text' })
 })

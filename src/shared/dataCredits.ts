@@ -54,6 +54,7 @@ export const STUDY_DATA: Source[] = [
 ]
 
 export const LEARN: Source[] = [
+  { what: '30-day Greek course', detail: 'Original lessons, word lists, line-by-line English and questions for readings in John and all of 1 John', license: 'Lessons and English lines: MIT — this project · Greek readings: STEPBible TAGNT (CC BY 4.0)', url: 'https://github.com/STEPBible/STEPBible-Data' },
   { what: 'Greek grammar course', detail: 'Original "read real Greek early" lessons; readings rendered from the tagged Greek NT', license: 'Lessons: this project · Greek readings: STEPBible TAGNT (CC BY 4.0)', url: 'https://github.com/STEPBible/STEPBible-Data' },
   { what: 'Vocabulary & drills', detail: 'Frequency-ranked from the tagged Greek NT & Hebrew OT', license: 'CC BY — STEPBible / Tyndale House', url: 'https://github.com/STEPBible/STEPBible-Data' }
 ]

@@ -38,6 +38,9 @@ beforeEach(() => {
     close: { configurable: true, value(this: HTMLDialogElement) { this.open = false } }
   })
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  const stored = new Map<string, string>()
+  vi.stubGlobal('localStorage', { getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => { stored.set(key, value) }, removeItem: (key: string) => { stored.delete(key) } })
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
   host = document.createElement('div')
   document.body.append(host)
@@ -68,12 +71,6 @@ async function advance(ms = 300) {
 }
 
 describe('reader position', () => {
-  beforeEach(() => {
-    const values = new Map<string, string>()
-    vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => values.set(key, value) })
-  })
-
   it('marks a cross-chapter selection at each edition’s native verses and clears it without moving the reader', async () => {
     HTMLElement.prototype.scrollIntoView = vi.fn()
     const verses = (ns: number[]) => ns.map(verse => ({ verse, text: String(verse), tokens: [] }))
@@ -298,6 +295,29 @@ describe('search request lifecycle', () => {
     expect(host.textContent).not.toContain('Outdated love result')
     expect(host.textContent).not.toContain('Searching…')
     expect(host.textContent).toContain('Search the whole KJV')
+  })
+
+  it('offers to open a typed reference and says why a missing verse cannot be opened', async () => {
+    const search = vi.fn().mockResolvedValue({ total: 0, hits: [] })
+    Object.assign(window.api, { search, listReadingVerses: async () => [15, 16, 17] })
+    await act(async () => root.render(createElement(SearchPanel)))
+    const input = host.querySelector('input')!
+    const enter = () => act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    await change(input, 'jn 3:16')
+    await advance()
+    expect(host.textContent).toContain('Go to John 3:16')
+    expect(host.textContent).not.toContain('No results')
+    await enter()
+    expect(useAppStore.getState()).toMatchObject({ book: 'John', chapter: 3, activeVerse: 16, scrollToVerse: 16 })
+    await change(input, 'John 3:99')
+    await enter()
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('unavailable in KJV')
+    await change(input, 'love')
+    await advance()
+    expect(host.textContent).not.toContain('Go to')
+    expect(host.querySelector('[role="alert"]')).toBeNull()
+    await enter()
+    expect(useAppStore.getState()).toMatchObject({ book: 'John', chapter: 3, activeVerse: 16 })
   })
 
   it('shows a search error and retries the same query', async () => {
@@ -708,6 +728,7 @@ describe('study navigation across pages and editions', () => {
 
 describe('learning sessions and verse note drafts', () => {
   it('switches from the last Greek quiz letter into the shorter Hebrew alphabet', async () => {
+    useAppStore.setState({ learnModule: 'alphabet' })
     await act(async () => root.render(createElement(LearnView)))
     await clickButton('Quiz me')
     for (let i = 0; i < 23; i++) await clickButton('Next letter')

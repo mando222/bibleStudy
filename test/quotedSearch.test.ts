@@ -15,6 +15,15 @@ it.skipIf(!existsSync('resources/bible.sqlite'))('distinguishes exact and prefix
   expect(count('shepherd')).toBe(114)
 })
 
+it.skipIf(!existsSync('resources/bible.sqlite'))('matches a typed possessive whole instead of every phrase that begins alike', () => {
+  const find = (text: string) => search({ translation: 'KJV', text })
+  expect(find("God's").total).toBe(find('"God\'s"').total)
+  expect(find('God’s').total).toBe(find("God's").total)
+  expect(find("God's").hits.every(h => /God\W*s\b/.test(h.snippet.replace(/[{}]/g, '')))).toBe(true)
+  // An unfinished word still finds its longer forms.
+  expect(find('shephe').total).toBeGreaterThan(find('"shepherd"').total)
+})
+
 it('matches quoted imported words consecutively and in order', () => {
   const db = new DatabaseSync(':memory:')
   try {

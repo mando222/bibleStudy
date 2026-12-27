@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { BOOK_BY_ID } from '@shared/books'
-import type { Highlight, Note, VerseRef } from '@shared/types'
+import type { Highlight, Note, Translation, VerseRef } from '@shared/types'
 import { mapPassage } from '@shared/passageMapping'
 import { readingEdition, useAppStore } from '@/store/useAppStore'
 import { useStudyQuery } from '@/hooks/useStudyQuery'
@@ -9,6 +9,9 @@ import ResultPages from './ResultPages'
 const pageSize = 30
 const verseKey = (h: Highlight) => JSON.stringify([h.translation, h.book, h.chapter, h.verse])
 const refLabel = (r: Pick<VerseRef, 'book' | 'chapter' | 'verse'>) => (BOOK_BY_ID[r.book]?.name ?? r.book) + ' ' + r.chapter + ':' + r.verse
+
+const removed = (h: Highlight, installed: Translation[]) =>
+  h.translation.startsWith('imp_') && installed.length > 0 && !installed.some(t => t.id === h.translation)
 
 export default function AllAnnotations({ onNavigate }: { onNavigate?: () => void }) {
   const readerEdition = useAppStore(readingEdition)
@@ -60,7 +63,8 @@ export default function AllAnnotations({ onNavigate }: { onNavigate?: () => void
     const items = [...(saved.data?.notes ?? []), ...(saved.data?.highlights ?? [])]
     return items.map(row => {
       const note = 'body' in row
-      const edition = note ? 'KJV numbering' : editions.find(t => t.id === row.translation)?.abbrev ?? row.translation
+      const edition = note ? 'KJV numbering' : removed(row, editions) ? 'Removed translation'
+        : editions.find(t => t.id === row.translation)?.abbrev ?? row.translation
       const editionName = note ? '' : editions.find(t => t.id === row.translation)?.name ?? ''
       const type = note ? 'Note' : row.color + ' highlight'
       const native = note ? mapPassage(row, 'KJV', readerEdition) : null
@@ -78,6 +82,8 @@ export default function AllAnnotations({ onNavigate }: { onNavigate?: () => void
   const open = (item: Note | Highlight) => {
     const s = useAppStore.getState()
     if ('body' in item) s.goToVerse(item.book, item.chapter, item.verse, 'KJV')
+    // The wording is gone with its module, but the verse can still be read in the open translation.
+    else if (removed(item, editions)) s.goToVerse(item.book, item.chapter, item.verse, readerEdition)
     else s.openSearchHit({ ...item, bookName: BOOK_BY_ID[item.book]?.name ?? item.book, snippet: '',
       edition: ['NA', 'TR', 'BYZ'].includes(item.translation) ? item.translation : undefined })
     onNavigate?.()
